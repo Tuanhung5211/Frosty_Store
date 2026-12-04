@@ -26,8 +26,6 @@ namespace Main.Controllers
             }
 
             var notifications = await _notificationService.GetMyRecentAsync(userId.Value, 50);
-            await _notificationService.MarkAllAsReadAsync(userId.Value);
-
             return View(notifications);
         }
 

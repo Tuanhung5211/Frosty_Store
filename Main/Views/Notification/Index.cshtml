@@ -79,7 +79,7 @@ else
                         <div class="d-flex flex-wrap gap-2 align-items-center">
                             @if (!string.IsNullOrWhiteSpace(notification.Link))
                             {
-                                <a class="btn btn-steam-outline btn-sm" href="@notification.Link">
+                                <a class="btn btn-steam-outline btn-sm" asp-controller="Notification" asp-action="Open" asp-route-id="@notification.Id">
                                     <i class="bi bi-box-arrow-up-right"></i> Xem chi tiết
                                 </a>
                             }

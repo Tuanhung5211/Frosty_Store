@@ -94,11 +94,19 @@ namespace Main.Controllers
                 return NotFound();
             }
 
-            var order = await _context.Orders
+            var orderQuery = _context.Orders
                 .Include(o => o.User)
                 .Include(o => o.OrderItems)
-                .ThenInclude(item => item.Game)
+                .ThenInclude(item => item.Game);
+
+            var order = await orderQuery
                 .FirstOrDefaultAsync(o => o.OrderCode == orderCode && o.UserId == userId);
+
+            // Các thông báo được tạo trước đây có thể chứa ID số thay vì mã FS... .
+            if (order is null && int.TryParse(orderCode, out var legacyOrderId))
+            {
+                order = await orderQuery.FirstOrDefaultAsync(o => o.Id == legacyOrderId && o.UserId == userId);
+            }
 
             if (order is null)
             {

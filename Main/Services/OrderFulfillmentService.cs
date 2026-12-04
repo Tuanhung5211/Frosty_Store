@@ -112,7 +112,7 @@ namespace Main.Services
                     $"Mua game thành công ({order.OrderCode})",
                     $"Đơn hàng {order.OrderCode} trị giá {order.TotalAmount:N0} ₫ đã thanh toán thành công. Game và Game Key đã được thêm vào Thư viện.",
                     "Order",
-                    $"/Order/Receipt/{order.Id}");
+                    $"/Order/Receipt/{Uri.EscapeDataString(order.OrderCode)}");
             }
 
             return !alreadyCompleted;
