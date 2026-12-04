@@ -30,6 +30,9 @@ namespace Main.Models.DTOs
     {
         public string Prompt { get; set; } = string.Empty;
 
+        /// <summary>Recent chat turns for resolving short follow-up requests.</summary>
+        public List<AiChatMessage> ConversationHistory { get; set; } = new();
+
         /// <summary>Id game trong bảng Games (dùng cho ReviewSummary / SpecsCheck).</summary>
         public int? GameId { get; set; }
 
@@ -41,6 +44,13 @@ namespace Main.Models.DTOs
 
         /// <summary>Ngữ cảnh trang hiện tại do widget gửi kèm.</summary>
         public AiPageContext? PageContext { get; set; }
+    }
+
+    public class AiChatMessage
+    {
+        public string Role { get; set; } = string.Empty;
+
+        public string Content { get; set; } = string.Empty;
     }
 
     /// <summary>Thẻ game rút gọn để render Rich Card trong khung chat.</summary>

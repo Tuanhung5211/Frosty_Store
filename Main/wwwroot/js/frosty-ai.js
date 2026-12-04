@@ -507,13 +507,21 @@
             const typing = addTyping();
 
             try {
+                const conversationHistory = Array.from(messages.querySelectorAll('.frosty-ai-msg:not(.is-typing)'))
+                    .slice(-9, -1)
+                    .map(row => ({
+                        role: row.classList.contains('is-user') ? 'user' : 'assistant',
+                        content: row.querySelector('.frosty-ai-bubble')?.textContent?.trim() || ''
+                    }))
+                    .filter(turn => turn.content.length > 0);
+
                 const response = await fetch('/api/ai/chat', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'RequestVerificationToken': antiforgeryToken()
                     },
-                    body: JSON.stringify({ prompt: prompt, pageContext: getPageContext() })
+                    body: JSON.stringify({ prompt: prompt, conversationHistory: conversationHistory, pageContext: getPageContext() })
                 });
 
                 const data = await response.json().catch(() => null);

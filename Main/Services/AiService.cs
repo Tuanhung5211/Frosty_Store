@@ -33,15 +33,19 @@ QUY TẮC BẮT BUỘC:
         private static readonly Dictionary<string, string[]> GenreKeywords = new(StringComparer.OrdinalIgnoreCase)
         {
             ["indie"] = new[] { "Indie" },
-            ["nhập vai"] = new[] { "RPG" },
+            ["độc lập"] = new[] { "Indie" },
+            ["nhập vai"] = new[] { "RPG", "Nhập vai" },
             ["rpg"] = new[] { "RPG" },
-            ["hành động"] = new[] { "Action" },
-            ["action"] = new[] { "Action" },
+            ["soulslike"] = new[] { "Souls-like", "Soulslike" },
+            ["hành động"] = new[] { "Action", "Hành động" },
+            ["action"] = new[] { "Action", "Hành động" },
             ["kinh dị"] = new[] { "Horror" },
             ["horror"] = new[] { "Horror" },
             ["sinh tồn"] = new[] { "Survival" },
             ["chiến thuật"] = new[] { "Strategy" },
             ["strategy"] = new[] { "Strategy" },
+            ["xây thành phố"] = new[] { "City Builder", "Building" },
+            ["quản lý"] = new[] { "Management", "Simulation" },
             ["phiêu lưu"] = new[] { "Adventure" },
             ["adventure"] = new[] { "Adventure" },
             ["mô phỏng"] = new[] { "Simulation" },
@@ -54,17 +58,29 @@ QUY TẮC BẮT BUỘC:
             ["đua xe"] = new[] { "Racing" },
             ["đối kháng"] = new[] { "Fighting" },
             ["co-op"] = new[] { "Co-op" },
+            ["chơi cùng bạn"] = new[] { "Co-op", "Multiplayer" },
             ["nhiều người"] = new[] { "Multiplayer" },
             ["multiplayer"] = new[] { "Multiplayer" },
             ["miễn phí"] = new[] { "Free to Play" },
             ["free"] = new[] { "Free to Play" },
             ["kể chuyện"] = new[] { "Story Rich" },
             ["cốt truyện"] = new[] { "Story Rich" },
+            ["thư giãn"] = new[] { "Casual", "Relaxing" },
+            ["ấm cúng"] = new[] { "Cozy", "Relaxing" },
+            ["nông trại"] = new[] { "Farming Sim", "Farming" },
             ["khó"] = new[] { "Difficult" },
             ["thế giới mở"] = new[] { "Open World" },
             ["roguelike"] = new[] { "Roguelike" },
             ["platformer"] = new[] { "Platformer" },
             ["turn-based"] = new[] { "Turn-Based" }
+        };
+
+        private static readonly (string Pattern, string[] Tags)[] ExcludedTagRules =
+        {
+            ( @"(?:không quá|không|đừng|tránh|né|ít|bớt)\s+(?:chơi\s+)?(?:game\s+)?(?:kinh dị|horror)", new[] { "Horror" } ),
+            ( @"(?:không quá|không|đừng|tránh|né|ít|bớt)\s+(?:chơi\s+)?(?:game\s+)?(?:bắn súng|fps|shooter)", new[] { "FPS", "Shooter" } ),
+            ( @"(?:không quá|không|đừng|tránh|né|ít|bớt)\s+(?:chơi\s+)?(?:game\s+)?(?:nhiều người|multiplayer|online)", new[] { "Multiplayer", "Online Co-Op" } ),
+            ( @"(?:không quá|không|đừng|tránh|né|ít|bớt)\s+(?:chơi\s+)?(?:game\s+)?(?:co-op|coop|hợp tác)", new[] { "Co-op", "Online Co-Op", "Local Co-Op" } )
         };
 
         private readonly ApplicationDbContext _context;
@@ -250,14 +266,25 @@ QUY TẮC BẮT BUỘC:
 
         private async Task<AiResponse> HandleRecommendationAsync(AiRequest request, CancellationToken cancellationToken)
         {
-            // Ngữ cảnh: toàn bộ 63 game đang mở bán trong DB.
+            var contextualPrompt = GetContextualPrompt(request);
             var games = await LoadCatalogAsync(cancellationToken);
             var currentGame = await LoadGameContextFromRequestAsync(request, cancellationToken);
-            var localGames = SelectRecommendedGames(request.Prompt, games, currentGame);
+            var localGames = SelectRecommendedGames(contextualPrompt, games, currentGame);
+
+            if (localGames.Count == 0)
+            {
+                return new AiResponse
+                {
+                    Intent = AiIntent.Recommendation,
+                    TextResponse = BuildNoRecommendationText(contextualPrompt),
+                    Source = "Local"
+                };
+            }
 
             if (IsGeminiConfigured())
             {
-                var prompt = BuildRecommendationPrompt(request.Prompt, games, currentGame);
+                // Gemini chỉ được xếp hạng/giải thích các game đã qua bộ lọc cứng bên dưới.
+                var prompt = BuildRecommendationPrompt(contextualPrompt, localGames, currentGame);
                 var raw = await CallGeminiAsync(prompt, cancellationToken);
 
                 if (TryParseJsonObject(raw, out var root))
@@ -265,7 +292,7 @@ QUY TẮC BẮT BUỘC:
                     var text = ReadString(root, "text");
                     var ids = ReadIntArray(root, "gameIds");
 
-                    var byId = games
+                    var byId = localGames
                         .Where(g => ids.Contains(g.Id) && g.Id != currentGame?.Id)
                         .Take(MaxChatGames)
                         .ToList();
@@ -290,11 +317,8 @@ QUY TẮC BẮT BUỘC:
             }
 
             var cards = BuildCards(localGames);
-            var budget = ExtractBudget(request.Prompt);
-            var extra = budget.HasValue ? $" trong ngân sách dưới {budget.Value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ" : string.Empty;
-
             var fallbackText = cards.Count > 0
-                ? $"Mình gợi ý {cards.Count} tựa game đang bán tại Frosty Store{extra}. Bạn có thể thêm nhanh vào giỏ hoặc mở trang chi tiết bên dưới nhé!"
+                ? $"Mình đã lọc {cards.Count} tựa game theo yêu cầu “{CleanLine(contextualPrompt, 180)}”. Bạn xem giá và tag trên từng thẻ để chọn tựa hợp nhất nhé!"
                 : "Mình chưa tìm thấy tựa game nào thật sự khớp yêu cầu. Bạn thử nới ngân sách hoặc đổi thể loại (indie, nhập vai, hành động, kinh dị...) xem sao nhé!";
 
             return new AiResponse
@@ -368,6 +392,7 @@ QUY TẮC BẮT BUỘC:
         {
             var prompt = (request.Prompt ?? string.Empty).Trim();
             var lower = prompt.ToLowerInvariant();
+            var contextualLower = GetContextualPrompt(request).ToLowerInvariant();
             var gameId = ResolveGameId(request);
 
             var hasSpecInput = !string.IsNullOrWhiteSpace(request.Cpu)
@@ -398,7 +423,7 @@ QUY TẮC BẮT BUỘC:
             }
 
             var explicitRecommend = Regex.IsMatch(
-                lower,
+                contextualLower,
                 @"gợi ý|tư vấn|đề xuất|recommend|tìm game|game hay|game nào|nên mua|nên chơi|dưới\s*\d|rẻ|sale|khuyến mãi|giới thiệu");
 
             var guide = Regex.IsMatch(
@@ -408,8 +433,10 @@ QUY TẮC BẮT BUỘC:
             if (guide && !explicitRecommend)
                 return AiIntent.General;
 
-            if (explicitRecommend
-                || Regex.IsMatch(lower, @"\bgame\b|indie|nhập vai|hành động|kinh dị|chiến thuật|phiêu lưu|mô phỏng|giải đố|bắn súng|co-op|multiplayer|rpg"))
+            var mentionsGenre = GenreKeywords.Keys.Any(keyword =>
+                contextualLower.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+
+            if (explicitRecommend || mentionsGenre || Regex.IsMatch(contextualLower, @"\bgame\b"))
             {
                 return AiIntent.Recommendation;
             }
@@ -496,6 +523,7 @@ QUY TẮC BẮT BUỘC:
         {
             return await _context.Games
                 .AsNoTracking()
+                .Include(g => g.Genres)
                 .Where(g => !g.IsDeleted && g.Status == "Approved")
                 .OrderBy(g => g.Id)
                 .ToListAsync(cancellationToken);
@@ -506,51 +534,110 @@ QUY TẮC BẮT BUỘC:
             var lower = (prompt ?? string.Empty).ToLowerInvariant();
             var budget = ExtractBudget(lower);
 
-            var tagFilters = GenreKeywords
-                .Where(pair => lower.Contains(pair.Key, StringComparison.OrdinalIgnoreCase))
-                .SelectMany(pair => pair.Value)
+            var exclusions = ExcludedTagRules
+                .Where(rule => Regex.IsMatch(lower, rule.Pattern, RegexOptions.IgnoreCase))
+                .SelectMany(rule => rule.Tags)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var positivePrompt = ExcludedTagRules.Aggregate(lower, (text, rule) =>
+                Regex.Replace(text, rule.Pattern, " ", RegexOptions.IgnoreCase));
+            var requiredTagGroups = GenreKeywords
+                .Where(pair => positivePrompt.Contains(pair.Key, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => pair.Value)
+                .GroupBy(group => string.Join("|", group.OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
                 .ToList();
 
             var asksSimilar = currentGame is not null
                               && Regex.IsMatch(lower, @"tương tự|giống|như game này|same|tựa này|tựa này");
             if (asksSimilar)
             {
-                tagFilters.AddRange(currentGame!.Tags);
-                tagFilters = tagFilters.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var similarTags = currentGame!.Tags
+                    .Where(tag => !exclusions.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (similarTags.Length > 0)
+                    requiredTagGroups.Add(similarTags);
             }
 
-            IEnumerable<Game> candidates = games;
+            var freeOnly = Regex.IsMatch(positivePrompt, @"(?:miễn phí|free(?:\s+to\s+play)?)", RegexOptions.IgnoreCase);
+            var saleOnly = Regex.IsMatch(positivePrompt, @"(?:đang sale|sale|giảm giá|khuyến mãi|đang giảm)", RegexOptions.IgnoreCase);
+            var preferLowPrice = Regex.IsMatch(positivePrompt, @"(?:rẻ|giá mềm|tiết kiệm|ít tiền)", RegexOptions.IgnoreCase);
 
-            if (currentGame is not null)
-            {
-                candidates = candidates.Where(g => g.Id != currentGame.Id);
-            }
+            return games
+                .Where(g => g.Id != currentGame?.Id)
+                .Where(g => !budget.HasValue || g.EffectivePrice <= budget.Value)
+                .Where(g => !freeOnly || g.EffectivePrice <= 0)
+                .Where(g => !saleOnly || g.EffectiveDiscountPercent > 0)
+                .Select(g => new { Game = g, Tags = GetSearchableTags(g) })
+                .Where(x => !x.Tags.Any(tag => exclusions.Any(excluded =>
+                    tag.Contains(excluded, StringComparison.OrdinalIgnoreCase))))
+                .Where(x => requiredTagGroups.All(group => x.Tags.Any(tag => group.Any(filter =>
+                    tag.Contains(filter, StringComparison.OrdinalIgnoreCase)))))
+                .OrderByDescending(x => requiredTagGroups.Count(group => x.Tags.Any(tag => group.Any(filter =>
+                    tag.Equals(filter, StringComparison.OrdinalIgnoreCase)))))
+                .ThenByDescending(x => saleOnly ? x.Game.EffectiveDiscountPercent : x.Game.SteamReviewCount)
+                .ThenBy(x => preferLowPrice ? x.Game.EffectivePrice : decimal.MaxValue)
+                .ThenByDescending(x => x.Game.EffectiveDiscountPercent)
+                .ThenBy(x => x.Game.EffectivePrice)
+                .Take(MaxChatGames)
+                .Select(x => x.Game)
+                .ToList();
+        }
 
-            if (budget.HasValue)
-            {
-                candidates = candidates.Where(g => g.EffectivePrice <= budget.Value);
-            }
+        private static List<string> GetSearchableTags(Game game)
+        {
+            var tags = ParseTags(game);
+            tags.AddRange(game.Genres.Select(genre => genre.Name));
+            return tags.Where(tag => !string.IsNullOrWhiteSpace(tag))
+                .Select(tag => tag.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
 
-            var matched = candidates
-                .Where(g => tagFilters.Count == 0 || ParseTags(g).Any(tag =>
-                    tagFilters.Any(filter => tag.Contains(filter, StringComparison.OrdinalIgnoreCase))))
-                .OrderByDescending(g => g.EffectiveDiscountPercent)
-                .ThenBy(g => g.EffectivePrice)
+        private static string GetContextualPrompt(AiRequest request)
+        {
+            var currentPrompt = (request.Prompt ?? string.Empty).Trim();
+            if (currentPrompt.Length > 1000)
+                currentPrompt = currentPrompt[..1000];
+
+            var isFollowUp = currentPrompt.Length <= 180 && Regex.IsMatch(currentPrompt,
+                @"(?:còn|thêm|nữa|như vậy|loại đó|kiểu đó|tương tự|ít hơn|rẻ hơn|khác|đừng|không có|bớt|same|more|less|another|instead|without)",
+                RegexOptions.IgnoreCase);
+            if (!isFollowUp || request.ConversationHistory is null)
+                return currentPrompt;
+
+            var previousUserPrompts = request.ConversationHistory
+                .Where(turn => string.Equals(turn.Role, "user", StringComparison.OrdinalIgnoreCase))
+                .Select(turn => (turn.Content ?? string.Empty).Trim())
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .Select(text => text.Length > 260 ? text[..260] : text)
+                .TakeLast(3)
                 .ToList();
 
-            // Nếu bộ lọc quá hẹp, bổ sung các game khác trong ngân sách để chat vẫn có gợi ý.
-            if (matched.Count < MaxChatGames)
-            {
-                var extras = candidates
-                    .Except(matched)
-                    .OrderByDescending(g => g.EffectiveDiscountPercent)
-                    .ThenBy(g => g.EffectivePrice);
+            if (previousUserPrompts.Count == 0)
+                return currentPrompt;
 
-                matched = matched.Concat(extras).ToList();
+            var previousContext = string.Join("; ", previousUserPrompts);
+            foreach (var rule in ExcludedTagRules.Where(rule => Regex.IsMatch(currentPrompt, rule.Pattern, RegexOptions.IgnoreCase)))
+            {
+                foreach (var keyword in GenreKeywords.Where(pair => pair.Value.Any(tag =>
+                             rule.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))))
+                {
+                    previousContext = Regex.Replace(previousContext, Regex.Escape(keyword.Key), " ", RegexOptions.IgnoreCase);
+                }
             }
 
-            return matched.Take(MaxChatGames).ToList();
+            return string.Join("; ", previousContext, currentPrompt);
+        }
+
+        private static string BuildNoRecommendationText(string prompt)
+        {
+            var budget = ExtractBudget(prompt);
+            var budgetText = budget.HasValue
+                ? $" trong mức {budget.Value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))}đ"
+                : string.Empty;
+            return $"Hiện mình chưa tìm thấy game nào trong kho khớp đủ các điều kiện bạn vừa nêu{budgetText}. Bạn muốn nới ngân sách, bỏ bớt một thể loại, hay cho phép xem thêm game gần phù hợp?";
         }
 
         private static List<string> ParseTags(Game game)
@@ -1064,7 +1151,7 @@ THÔNG TIN GAME NGƯỜI DÙNG ĐANG MỞ TRÊN MÀN HÌNH:
                 price = g.EffectivePrice,
                 originalPrice = g.Price,
                 discount = g.EffectiveDiscountPercent,
-                tags = ParseTags(g).Take(10),
+                tags = GetSearchableTags(g).Take(10),
                 group = g.ListGroup
             });
 
@@ -1078,6 +1165,7 @@ THÔNG TIN GAME NGƯỜI DÙNG ĐANG MỞ TRÊN MÀN HÌNH:
             return $$"""
 Bạn là "Frosty AI Concierge", trợ lý bán game thân thiện của cửa hàng FROSTY STORE.
 Chỉ tư vấn các game có trong danh sách dưới đây, không bịa thêm game ngoài danh sách.
+Danh sách đã qua bộ lọc cứng theo ngân sách, thể loại và điều kiện loại trừ; tuyệt đối không đề xuất vượt các điều kiện đó.
 Trả lời bằng tiếng Việt, ngắn gọn (2-4 câu), giọng thân thiện, không dùng markdown.
 
 {{AiLanguageRules}}
@@ -1091,7 +1179,7 @@ CÂU HỎI NGƯỜI DÙNG: {{userPrompt}}
 
 Hãy trả về DUY NHẤT một JSON hợp lệ theo đúng cấu trúc:
 {"text":"câu trả lời tư vấn ngắn gọn","gameIds":[id1,id2,id3]}
-Trong đó gameIds là tối đa 4 id game phù hợp nhất lấy từ danh sách trên.
+Trong đó gameIds là tối đa 4 id game phù hợp nhất lấy từ danh sách trên. Chỉ trả về ID có trong danh sách.
 """;
         }
 
