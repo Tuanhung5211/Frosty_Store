@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,9 +39,40 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     };
 });
 
-// EF Core - SQL Server (Code First, 15 migration đã apply)
+// SQLite là mặc định thân thiện với Docker/Linux. Vẫn hỗ trợ SQL Server khi được cấu hình rõ ràng.
+var configuredConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+var useSqlite = string.IsNullOrWhiteSpace(configuredConnection)
+    || configuredConnection.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
+    || configuredConnection.Contains(".db", StringComparison.OrdinalIgnoreCase)
+    || configuredConnection.Contains("Filename=", StringComparison.OrdinalIgnoreCase);
+var sqliteConnection = string.IsNullOrWhiteSpace(configuredConnection)
+    || configuredConnection.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
+    ? "Data Source=pipeweb.db"
+    : configuredConnection;
+
+if (!useSqlite)
+{
+    try
+    {
+        var probe = new SqlConnectionStringBuilder(configuredConnection) { ConnectTimeout = 3 };
+        await using var connection = new SqlConnection(probe.ConnectionString);
+        await connection.OpenAsync();
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine($"SQL Server không khả dụng ({exception.GetType().Name}); chuyển sang SQLite Data Source=pipeweb.db.");
+        useSqlite = true;
+        sqliteConnection = "Data Source=pipeweb.db";
+    }
+}
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (useSqlite)
+        options.UseSqlite(sqliteConnection);
+    else
+        options.UseSqlServer(configuredConnection);
+});
 
 // Cookie Authentication
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -99,6 +131,10 @@ if (string.IsNullOrWhiteSpace(webhookSecret)
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    if (useSqlite)
+        await context.Database.EnsureCreatedAsync();
+    else
+        await context.Database.MigrateAsync();
     await DbSeeder.SeedAsync(context);
 }
 

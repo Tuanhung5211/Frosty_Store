@@ -54,10 +54,12 @@ public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
         {
             base.OnModelCreating(modelBuilder);
 
+            var isSqlite = Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite";
+
             ConfigureRole(modelBuilder);
-            ConfigureUser(modelBuilder);
+            ConfigureUser(modelBuilder, isSqlite);
             ConfigureWallet(modelBuilder);
-            ConfigureGame(modelBuilder);
+            ConfigureGame(modelBuilder, isSqlite);
             ConfigureGenre(modelBuilder);
             ConfigureOrder(modelBuilder);
             ConfigureOrderItem(modelBuilder);
@@ -92,7 +94,7 @@ public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
             });
         }
 
-        private static void ConfigureUser(ModelBuilder modelBuilder)
+        private static void ConfigureUser(ModelBuilder modelBuilder, bool isSqlite)
         {
             modelBuilder.Entity<User>(entity =>
             {
@@ -101,8 +103,9 @@ public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
                 entity.Property(e => e.Email).HasMaxLength(100).IsRequired();
                 entity.Property(e => e.FullName).HasMaxLength(100).IsRequired();
                 entity.Property(e => e.Country).HasMaxLength(100);
-                entity.Property(e => e.JoinedAt).HasDefaultValueSql("SYSUTCDATETIME()");
-                entity.Property(e => e.SecurityStamp).HasMaxLength(64).HasDefaultValueSql("NEWID()");
+                entity.Property(e => e.JoinedAt).HasDefaultValueSql(isSqlite ? "CURRENT_TIMESTAMP" : "SYSUTCDATETIME()");
+                entity.Property(e => e.SecurityStamp).HasMaxLength(64)
+                    .HasDefaultValueSql(isSqlite ? "lower(hex(randomblob(16)))" : "NEWID()");
                 entity.Property(e => e.WalletBalance)
                       .HasColumnType("decimal(18,2)")
                       .HasDefaultValue(0m);
@@ -128,7 +131,7 @@ public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
             });
         }
 
-        private static void ConfigureGame(ModelBuilder modelBuilder)
+        private static void ConfigureGame(ModelBuilder modelBuilder, bool isSqlite)
         {
             modelBuilder.Entity<Game>(entity =>
             {
@@ -143,9 +146,12 @@ public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
                 entity.Property(e => e.PublisherName).HasMaxLength(100);
                 entity.Property(e => e.ReleaseDate).HasMaxLength(40);
                 entity.Property(e => e.TrailerUrl).HasMaxLength(500);
-                entity.Property(e => e.ScreenshotsJson).HasColumnType("nvarchar(max)");
-                entity.Property(e => e.SystemRequirementsJson).HasColumnType("nvarchar(max)");
-                entity.Property(e => e.CapsuleTagsJson).HasColumnType("nvarchar(max)");
+                if (!isSqlite)
+                {
+                    entity.Property(e => e.ScreenshotsJson).HasColumnType("nvarchar(max)");
+                    entity.Property(e => e.SystemRequirementsJson).HasColumnType("nvarchar(max)");
+                    entity.Property(e => e.CapsuleTagsJson).HasColumnType("nvarchar(max)");
+                }
             entity.Property(e => e.SteamReviewCount).HasDefaultValue(0);
 
                 entity.Property(e => e.Price).HasColumnType("decimal(18,2)");
