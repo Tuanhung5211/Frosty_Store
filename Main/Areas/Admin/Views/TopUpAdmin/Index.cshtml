@@ -1,0 +1,140 @@
+@using System.Globalization
+@model List<Main.Models.Entities.TopUpRequest>
+
+@{
+    ViewData["Title"] = "Duyệt nạp tiền";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var currentStatus = ViewBag.CurrentStatus as string;
+}
+
+<div class="admin-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="admin-chart-title h6 mb-0">
+        <i class="bi bi-cash-coin"></i> Yêu cầu nạp tiền (@Model.Count)
+    </h2>
+
+    <ul class="nav nav-pills">
+        <li class="nav-item">
+            <a class="nav-link btn-sm @(string.IsNullOrEmpty(currentStatus) ? "active" : string.Empty)"
+               asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Index">Tất cả</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link btn-sm @(currentStatus == "Pending" ? "active" : string.Empty)"
+               asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Index" asp-route-status="Pending">Chờ duyệt</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link btn-sm @(currentStatus == "Completed" ? "active" : string.Empty)"
+               asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Index" asp-route-status="Completed">Đã duyệt</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link btn-sm @(currentStatus == "Rejected" ? "active" : string.Empty)"
+               asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Index" asp-route-status="Rejected">Từ chối</a>
+        </li>
+    </ul>
+</div>
+
+<div class="admin-table-card">
+    <div class="table-responsive">
+        <table id="topUpTable" class="table admin-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Khách hàng</th>
+                    <th class="text-end">Số tiền</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var badgeClass = item.Status switch
+                    {
+                        "Completed" => "bg-success",
+                        "Pending" => "bg-warning text-dark",
+                        "Rejected" => "bg-danger",
+                        _ => "bg-secondary"
+                    };
+
+                    <tr>
+                        <td><code>TOPUP-@item.Id</code></td>
+                        <td>
+                            <div class="admin-customer-name">@item.User.FullName</div>
+                            <div class="admin-customer-sub">@item.User.Username</div>
+                        </td>
+                        <td class="text-end">@($"{item.Amount.ToString("N0", vi)} ₫")</td>
+                        <td>
+                            <span class="badge @badgeClass">@item.Status</span>
+                            @if (item.Status == "Rejected" && !string.IsNullOrWhiteSpace(item.Description))
+                            {
+                                <div class="admin-customer-sub">@item.Description</div>
+                            }
+                        </td>
+                        <td>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-end">
+                            @if (item.Status == "Pending")
+                            {
+                                <div class="d-inline-flex gap-1">
+                                    <form asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Approve" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            <i class="bi bi-check-circle"></i> Duyệt
+                                        </button>
+                                    </form>
+
+                                    <form asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Reject" method="post" class="d-inline"
+                                          onsubmit="return askReason('@item.Id');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <input type="hidden" name="reason" id="reason-@item.Id" value="" />
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            <i class="bi bi-x-circle"></i> Từ chối
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.min.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/datatables/dataTables.min.js"></script>
+    <script>
+        function askReason(id) {
+            var reason = prompt('Nhập lý do từ chối:');
+
+            if (!reason || !reason.trim()) {
+                return false;
+            }
+
+            document.getElementById('reason-' + id).value = reason.trim();
+            return true;
+        }
+
+        new DataTable('#topUpTable', {
+            pageLength: 10,
+            order: [],
+            language: {
+                search: 'Tìm:',
+                lengthMenu: 'Hiện _MENU_ dòng',
+                info: 'Hiển thị _START_–_END_ / _TOTAL_ yêu cầu',
+                infoEmpty: 'Không có yêu cầu nào',
+                zeroRecords: 'Không tìm thấy yêu cầu phù hợp',
+                paginate: { previous: 'Trước', next: 'Sau' }
+            }
+        });
+    </script>
+}

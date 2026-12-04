@@ -1,0 +1,199 @@
+@model Main.Models.ViewModels.Support.SupportTicketAdminDetailViewModel
+@using Main.Helpers
+@{
+    ViewData["Title"] = $"Xử lý ticket #{Model.Ticket.Id}";
+    var ticket = Model.Ticket;
+    var order = Model.RelatedOrder;
+}
+
+<div class="admin-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index" class="small text-decoration-none">
+            <i class="bi bi-arrow-left"></i> Danh sách ticket
+        </a>
+        <h2 class="admin-chart-title h6 mb-0 mt-1">
+            <i class="bi bi-life-preserver"></i> #@ticket.Id · @ticket.Subject
+        </h2>
+    </div>
+    <div class="text-end">
+        <span class="badge @SupportTicketDisplay.StatusBadgeClass(ticket.Status)">@SupportTicketDisplay.StatusLabel(ticket.Status)</span>
+        <span class="badge @SupportTicketDisplay.PriorityBadgeClass(ticket.Priority)">@SupportTicketDisplay.PriorityLabel(ticket.Priority)</span>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="admin-table-card p-3">
+            <div class="support-timeline">
+                <article class="support-message is-user">
+                    <div class="support-message-head">
+                        <span class="support-avatar"><i class="bi bi-person"></i></span>
+                        <div>
+                            <strong>@(ticket.User?.FullName ?? ticket.Email)</strong>
+                            <div class="small text-muted">@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        </div>
+                    </div>
+                    <div class="support-message-body">@ticket.Message</div>
+                </article>
+
+                @foreach (var message in Model.Messages)
+                {
+                    <article class="support-message @(message.IsFromAdmin ? "is-admin" : "is-user")">
+                        <div class="support-message-head">
+                            <span class="support-avatar">
+                                <i class="bi @(message.IsFromAdmin ? "bi-headset" : "bi-person")"></i>
+                            </span>
+                            <div>
+                                <strong>@(message.IsFromAdmin ? "Hỗ trợ viên" : (ticket.User?.FullName ?? "Khách hàng"))</strong>
+                                <div class="small text-muted">@message.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                            </div>
+                        </div>
+                        <div class="support-message-body">@message.Content</div>
+                    </article>
+                }
+            </div>
+        </div>
+
+        <div class="admin-table-card p-3 mt-3">
+            <h3 class="h6 mb-3">Phản hồi & cập nhật ticket</h3>
+            <form asp-area="Admin" asp-controller="SupportAdmin" asp-action="Reply" asp-route-id="@ticket.Id" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                <div class="col-12">
+                    <label class="form-label small text-muted">Nội dung phản hồi</label>
+                    <textarea name="message" rows="4" class="form-control" maxlength="2000"
+                              placeholder="Nhập câu trả lời gửi tới khách hàng..."></textarea>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Trạng thái</label>
+                    <select name="status" class="form-select">
+                        @foreach (var option in SupportTicketDisplay.Statuses)
+                        {
+                            <option value="@option.Value" selected="@(string.Equals(ticket.Status, option.Value, StringComparison.OrdinalIgnoreCase))">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Ưu tiên</label>
+                    <select name="priority" class="form-select">
+                        @foreach (var option in SupportTicketDisplay.Priorities)
+                        {
+                            <option value="@option.Value" selected="@(string.Equals(ticket.Priority, option.Value, StringComparison.OrdinalIgnoreCase))">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small text-muted">Ghi chú nội bộ</label>
+                    <input name="adminNote" class="form-control" value="@ticket.AdminNote" maxlength="1000"
+                           placeholder="Chỉ admin thấy" />
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send"></i> Gửi phản hồi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="admin-table-card p-3">
+            <h3 class="h6 mb-3">Thông tin khách hàng</h3>
+            <dl class="row small mb-0">
+                <dt class="col-5 text-muted">Họ tên</dt>
+                <dd class="col-7">@(ticket.User?.FullName ?? "—")</dd>
+                <dt class="col-5 text-muted">Username</dt>
+                <dd class="col-7">@(ticket.User?.Username ?? "—")</dd>
+                <dt class="col-5 text-muted">Email</dt>
+                <dd class="col-7 text-break">@ticket.Email</dd>
+                <dt class="col-5 text-muted">Phân loại</dt>
+                <dd class="col-7">@SupportTicketDisplay.CategoryLabel(ticket.Category)</dd>
+                <dt class="col-5 text-muted">Trạng thái</dt>
+                <dd class="col-7">@SupportTicketDisplay.StatusLabel(ticket.Status)</dd>
+                <dt class="col-5 text-muted">Gửi lúc</dt>
+                <dd class="col-7">@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+            </dl>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(ticket.AttachmentUrl))
+        {
+            <div class="admin-table-card p-3 mt-3">
+                <h3 class="h6 mb-2">Ảnh đính kèm</h3>
+                <button type="button" class="btn p-0 border-0 bg-transparent"
+                        data-bs-toggle="modal" data-bs-target="#attachmentPreviewModal"
+                        data-image="@ticket.AttachmentUrl">
+                    <img src="@ticket.AttachmentUrl" alt="Ảnh đính kèm" class="img-fluid rounded border support-attachment-thumb" />
+                </button>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ticket.AdminNote))
+        {
+            <div class="alert alert-warning small mt-3 mb-0">
+                <strong><i class="bi bi-sticky"></i> Ghi chú nội bộ:</strong><br />
+                @ticket.AdminNote
+            </div>
+        }
+
+        @if (string.Equals(ticket.Category, "RefundRequest", StringComparison.OrdinalIgnoreCase)
+             && !string.IsNullOrWhiteSpace(ticket.OrderCode))
+        {
+            <div class="admin-table-card p-3 mt-3">
+                <h3 class="h6 mb-2">Hoàn tiền đơn liên quan</h3>
+                @if (order is null)
+                {
+                    <p class="small text-muted mb-0">Không tìm thấy đơn <code>@ticket.OrderCode</code>.</p>
+                }
+                else
+                {
+                    <p class="small mb-2">
+                        Đơn <code>@order.OrderCode</code><br />
+                        Trạng thái: <strong>@order.Status</strong><br />
+                        Tổng tiền: <strong>@order.TotalAmount.ToString("N0")đ</strong>
+                    </p>
+
+                    @if (Model.CanRefund)
+                    {
+                        <form asp-area="Admin" asp-controller="SupportAdmin" asp-action="RefundRelatedOrder" asp-route-id="@ticket.Id"
+                              method="post" onsubmit="return confirm('Hoàn tiền & hủy đơn @order.OrderCode? Key sẽ bị thu hồi và điểm thưởng bị trừ lại.');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-danger w-100">
+                                <i class="bi bi-arrow-counterclockwise"></i> Hoàn tiền & Hủy đơn liên quan
+                            </button>
+                        </form>
+                    }
+                    else if (string.Equals(order.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <p class="small text-muted mb-0">Đơn đã được hủy/hoàn tiền trước đó.</p>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">Đơn ở trạng thái @order.Status, chưa thể hoàn tiền tự động.</p>
+                    }
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="attachmentPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-dark">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">Ảnh đính kèm</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="attachmentPreviewImg" src="" alt="Ảnh đính kèm" class="img-fluid rounded" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('attachmentPreviewModal')?.addEventListener('show.bs.modal', event => {
+            const trigger = event.relatedTarget;
+            document.getElementById('attachmentPreviewImg').src = trigger?.getAttribute('data-image') || '';
+        });
+    </script>
+}

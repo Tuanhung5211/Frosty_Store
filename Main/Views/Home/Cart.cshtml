@@ -1,0 +1,126 @@
+@model FrostyStore.Models.CartViewModel
+@using Main.Data
+@using Main.Models.Enums
+@using Microsoft.EntityFrameworkCore
+@using System.Security.Claims
+@inject ApplicationDbContext Db
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Your Shopping Cart";
+    var items = Model.Items.ToList();
+    string Money(decimal v) => v.ToString("N0").Replace(",", ".") + "đ";
+
+    var claimVal = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    int? uid = int.TryParse(claimVal, out var pid) ? pid : null;
+    var ownedGameIds = uid.HasValue
+        ? await Db.LibraryItems.AsNoTracking()
+            .Where(item => item.UserId == uid.Value)
+            .Select(item => item.GameId)
+            .Distinct()
+            .ToListAsync()
+        : new List<int>();
+}
+
+<script id="frostyData" type="application/json">
+    @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { games = items }))
+</script>
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <nav class="mb-2 text-[11px] text-steel-muted" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index" class="hover:text-ice-blue">Home</a>
+        <span class="mx-1">›</span>
+        <span class="text-c6d4df">Your Shopping Cart</span>
+    </nav>
+
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-white">@LanguageHelper.T("MyCart")</h1>
+            <p class="mt-0.5 text-[11px] text-steel-muted">
+                <span id="cartGamesCount">@items.Count</span> @LanguageHelper.T("Games") · @LanguageHelper.T("PayVietQR")
+            </p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn-secondary px-3 py-1.5 text-[11px]">← @LanguageHelper.T("ContinueShopping")</a>
+    </div>
+
+    @if (items.Count == 0)
+    {
+        <div class="rounded-sm border border-white/10 bg-[#16202d] p-10 text-center">
+            <p class="text-sm font-bold text-frost-white">Giỏ hàng của bạn đang trống.</p>
+            <p class="mt-1 text-xs text-steel-muted">@LanguageHelper.T("PayHint")</p>
+            <a asp-controller="Home" asp-action="Index" class="btn-primary mt-4 inline-flex items-center gap-2 px-5 py-2 text-xs">
+                @LanguageHelper.T("ContinueShopping")
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="grid gap-5 lg:grid-cols-[68fr_32fr]">
+            <div class="space-y-2.5" id="cartItems">
+                @foreach (var item in items)
+                {
+                    var alreadyOwned = ownedGameIds.Contains(item.DbGameId);
+                    <article class="rounded-sm border border-white/10 bg-[#16202d] p-3.5 transition-colors hover:border-[#66c0f4]/35"
+                             data-cart-row data-cart-item-id="@item.CartItemId" data-game-id="@item.Id"
+                             data-db-game-id="@item.DbGameId"
+                             data-unit-price="@item.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)">
+                        <div class="flex flex-wrap items-start gap-4">
+                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.Id" class="shrink-0">
+                                <img src="@item.BannerUrl" alt="@item.Title" class="aspect-video w-[124px] rounded-sm object-cover" />
+                            </a>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.Id">
+                                        <h2 class="truncate text-sm font-bold text-white hover:text-ice-blue">@item.Title</h2>
+                                    </a>
+                                    @if (alreadyOwned)
+                                    {
+                                        <span class="rounded-sm bg-[#4c6b22]/80 px-1.5 py-0.5 text-[9px] font-bold text-[#beee11]">Đã có trong Library</span>
+                                    }
+                                </div>
+                                <p class="mt-0.5 text-[10px] text-steel-muted">Thêm vào @item.AddedAt.ToString("dd/MM/yyyy")</p>
+
+                                <span class="hidden" data-qty>1</span>
+                            </div>
+                            <div class="text-right">
+                                <div class="flex items-center justify-end gap-1.5">
+                                    @if (item.DiscountPercent > 0)
+                                    {
+                                        <span class="rounded-sm bg-[#4c6b22] px-1.5 py-0.5 text-[10px] font-bold text-[#beee11]">-@item.DiscountPercent%</span>
+                                    }
+                                    <p class="text-sm font-bold text-white" data-line-total>@Money(item.LineTotal)</p>
+                                </div>
+                                <button type="button" class="mt-2 text-[11px] text-steel-muted underline hover:text-red-300"
+                                        data-cart-remove data-cart-item-id="@item.CartItemId" data-game-id="@item.Id">
+                                    @LanguageHelper.T("Remove")
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+
+            <aside class="h-fit rounded-sm border border-[#2a475e]/60 bg-[#16202d] p-4 shadow-lg">
+                <h2 class="border-b border-white/10 pb-2 text-xs font-bold uppercase tracking-wider text-c6d4df">@LanguageHelper.T("OrderSummary")</h2>
+                <div class="mt-3 flex items-center justify-between text-xs text-steel-muted">
+                    <span>Game (<span id="cartSummaryCount">@items.Count</span>)</span>
+                    <span id="cartSummarySubtotal">@Money(Model.TotalAmount)</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between border-t border-white/10 pt-3">
+                    <span class="text-sm font-bold text-white">Estimated total</span>
+                    <span id="cartTotal" class="text-xl font-black text-[#beee11]">@Money(Model.TotalAmount)</span>
+                </div>
+
+                <a asp-controller="Home" asp-action="Checkout" id="cartContinueBtn" class="btn-primary mt-4 flex w-full items-center justify-center py-2.5 text-sm">
+                    Continue to payment
+                </a>
+                <a asp-controller="Home" asp-action="Index" class="btn-secondary mt-2 flex w-full items-center justify-center py-2 text-[11px]">
+                    @LanguageHelper.T("ContinueShopping")
+                </a>
+
+                <p class="mt-3 text-center text-[10px] text-steel-muted">Thuế sẽ được tính ở bước thanh toán nếu có.</p>
+            </aside>
+        </div>
+    }
+</main>
+
+

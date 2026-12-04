@@ -1,0 +1,415 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Admin.DashboardViewModel
+
+@{
+    ViewData["Title"] = "Dashboard Doanh số Bán Game";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var fromVal = Model.FromDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var toVal = Model.ToDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+}
+
+<!-- Thanh chuyển nhanh giữa 2 Dashboard -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Chuyển Dashboard">
+        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-steam btn-sm">
+            <i class="bi bi-controller"></i> Doanh số Bán Game
+        </a>
+        <a asp-area="Admin" asp-controller="ItemDashboard" asp-action="Index" class="btn btn-steam-outline btn-sm">
+            <i class="bi bi-gem"></i> Doanh số Vật phẩm trong Game
+        </a>
+    </div>
+    <small class="text-muted">Phạm vi: Đơn hàng bán Game bản quyền &amp; Game Key</small>
+</div>
+
+<!-- Bộ lọc thời gian chi tiết -->
+<div class="admin-table-card p-3 mb-4">
+    <form method="get" asp-area="Admin" asp-controller="Dashboard" asp-action="Index" id="dashboardFilterForm"
+          class="row g-2 align-items-end">
+        <div class="col-sm-6 col-md-3 col-lg-2">
+            <label for="fromDate" class="form-label small text-muted mb-1">Từ ngày</label>
+            <input type="date" id="fromDate" name="fromDate" value="@fromVal" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-md-3 col-lg-2">
+            <label for="toDate" class="form-label small text-muted mb-1">Đến ngày</label>
+            <input type="date" id="toDate" name="toDate" value="@toVal" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-md-2 col-lg-2">
+            <label for="groupBy" class="form-label small text-muted mb-1">Nhóm biểu đồ</label>
+            <select id="groupBy" name="groupBy" class="form-select form-select-sm">
+                <option value="day" selected="@(Model.GroupBy == "day")">Theo Ngày</option>
+                <option value="month" selected="@(Model.GroupBy == "month")">Theo Tháng</option>
+                <option value="year" selected="@(Model.GroupBy == "year")">Theo Năm</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-4 col-lg-6 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-steam btn-sm">
+                <i class="bi bi-funnel"></i> Áp dụng
+            </button>
+            <button type="button" class="btn btn-steam-outline btn-sm preset-range" data-days="7">7 ngày</button>
+            <button type="button" class="btn btn-steam-outline btn-sm preset-range" data-days="30">30 ngày</button>
+            <button type="button" class="btn btn-steam-outline btn-sm preset-range" data-preset="this-month">Tháng này</button>
+            <button type="button" class="btn btn-steam-outline btn-sm preset-range" data-preset="this-year">Năm nay</button>
+            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary btn-sm">Tất cả</a>
+        </div>
+    </form>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-cash-stack"></i> Tổng doanh thu</div>
+            <div class="admin-kpi-value">@($"{Model.TotalRevenue.ToString("N0", vi)} ₫")</div>
+            <div class="text-muted small">
+                Ví: <strong>@($"{Model.WalletRevenue.ToString("N0", vi)} ₫")</strong> ·
+                VietQR: <strong>@($"{Model.VietQrRevenue.ToString("N0", vi)} ₫")</strong>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-bag-check"></i> Số lượng đã bán</div>
+            <div class="admin-kpi-value">@Model.TotalUnitsSold <span class="fs-6 fw-normal text-muted">bản</span></div>
+            <div class="text-muted small">
+                TB/đơn (AOV): <strong>@($"{Model.AverageOrderValue.ToString("N0", vi)} ₫")</strong>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-arrow-counterclockwise"></i> Lượt Refund</div>
+            <div class="admin-kpi-value text-danger">@Model.RefundedOrders <span class="fs-6 fw-normal text-muted">đơn</span></div>
+            <div class="text-muted small">
+                Đã hoàn: <strong>@($"{Model.RefundedRevenue.ToString("N0", vi)} ₫")</strong> ·
+                <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index" asp-route-category="RefundRequest" class="text-info text-decoration-none">
+                    Chờ duyệt: <strong>@Model.PendingRefundRequests</strong> →
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-controller"></i> Danh mục &amp; Người dùng</div>
+            <div class="admin-kpi-value">@Model.PublishedGames <span class="fs-6 fw-normal text-muted">game</span></div>
+            <div class="text-muted small">
+                Đang Sale: <strong>@Model.GamesOnSale</strong> · Player: <strong>@Model.TotalUsers</strong> · Chờ TT: <strong>@Model.PendingOrders</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Biểu đồ Doanh thu & Số lượng bán theo thời gian -->
+<div class="admin-chart-container">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h2 class="admin-chart-title h6 mb-0">
+                <i class="bi bi-graph-up-arrow"></i> Biểu đồ Doanh thu &amp; Số lượng bán
+            </h2>
+            <small class="text-muted">
+                @(Model.FromDate.HasValue || Model.ToDate.HasValue
+                    ? $"Khoảng lọc: {(Model.FromDate?.ToString("dd/MM/yyyy") ?? "...")} → {(Model.ToDate?.ToString("dd/MM/yyyy") ?? "Hôm nay")}"
+                    : "Mặc định: 7 ngày / 12 tháng / 5 năm gần nhất")
+            </small>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group" role="group" aria-label="Nhóm theo thời gian">
+                <button type="button" class="btn btn-steam-outline btn-sm chart-range @(Model.GroupBy == "day" ? "active" : "")" data-type="day">Ngày</button>
+                <button type="button" class="btn btn-steam-outline btn-sm chart-range @(Model.GroupBy == "month" ? "active" : "")" data-type="month">Tháng</button>
+                <button type="button" class="btn btn-steam-outline btn-sm chart-range @(Model.GroupBy == "year" ? "active" : "")" data-type="year">Năm</button>
+            </div>
+
+            <a id="exportExcelLink" class="btn btn-success btn-sm"
+               asp-area="Admin" asp-controller="Dashboard" asp-action="ExportExcel"
+               asp-route-type="@Model.GroupBy" asp-route-fromDate="@fromVal" asp-route-toDate="@toVal">
+                <i class="bi bi-file-earmark-excel"></i> Xuất Excel
+            </a>
+
+            <a id="exportPdfLink" class="btn btn-danger btn-sm"
+               asp-area="Admin" asp-controller="Dashboard" asp-action="ExportPdf"
+               asp-route-type="@Model.GroupBy" asp-route-fromDate="@fromVal" asp-route-toDate="@toVal">
+                <i class="bi bi-file-earmark-pdf"></i> Xuất PDF
+            </a>
+        </div>
+    </div>
+
+    <div class="admin-chart-canvas">
+        <canvas id="revenueChart"></canvas>
+    </div>
+
+    <p class="checkout-note mb-0 mt-3">
+        Số liệu doanh thu và số bản bán chỉ tính trên các đơn hàng có trạng thái <strong>Completed</strong>.
+    </p>
+</div>
+
+<!-- Doanh số chi tiết từng sản phẩm -->
+<div class="admin-table-card mt-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 pt-3 pb-2">
+        <div>
+            <h2 class="admin-chart-title h6 mb-0">
+                <i class="bi bi-bar-chart-line"></i> Doanh số chi tiết từng sản phẩm (@Model.ProductSales.Count)
+            </h2>
+            <small class="text-muted">Tổng hợp số đơn, số bản bán, doanh thu, key, wishlist và đánh giá của từng game</small>
+        </div>
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="onlySoldToggle" />
+            <label class="form-check-label small" for="onlySoldToggle">Chỉ hiện game có lượt mua</label>
+        </div>
+    </div>
+
+    <div class="table-responsive px-3 pb-3">
+        <table id="productSalesTable" class="table admin-table align-middle mb-0 w-100">
+            <thead>
+                <tr>
+                    <th style="width: 44px;">#</th>
+                    <th>Sản phẩm</th>
+                    <th class="text-end">Giá hiện tại</th>
+                    <th class="text-end">Số đơn</th>
+                    <th class="text-end">SL bán</th>
+                    <th class="text-end">Đơn giá TB</th>
+                    <th class="text-end">Doanh thu</th>
+                    <th style="min-width: 130px;">Tỉ trọng</th>
+                    <th class="text-center">Key (Active/Revoked)</th>
+                    <th class="text-end">Refund</th>
+                    <th class="text-end">Wishlist</th>
+                    <th class="text-end">Đánh giá</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    var rank = 1;
+                }
+                @foreach (var item in Model.ProductSales)
+                {
+                    <tr data-units="@item.UnitsSold">
+                        <td><span class="badge @(rank <= 3 && item.UnitsSold > 0 ? "bg-warning text-dark" : "bg-secondary")">@(rank++)</span></td>
+                        <td>
+                            <div class="fw-semibold">@item.GameTitle</div>
+                            @if (item.IsOnSale)
+                            {
+                                <span class="badge bg-success-subtle text-success small">Đang Sale</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <div>@($"{item.CurrentPrice.ToString("N0", vi)} ₫")</div>
+                            @if (item.IsOnSale && item.ListPrice > item.CurrentPrice)
+                            {
+                                <small class="text-muted text-decoration-line-through">@($"{item.ListPrice.ToString("N0", vi)} ₫")</small>
+                            }
+                        </td>
+                        <td class="text-end">@item.OrderCount</td>
+                        <td class="text-end fw-bold @(item.UnitsSold > 0 ? "text-info" : "text-muted")">@item.UnitsSold</td>
+                        <td class="text-end">@($"{item.AverageUnitPrice.ToString("N0", vi)} ₫")</td>
+                        <td class="text-end fw-bold @(item.Revenue > 0 ? "text-success" : "text-muted")">@($"{item.Revenue.ToString("N0", vi)} ₫")</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 6px; background: rgba(255,255,255,0.08);">
+                                    <div class="progress-bar bg-info" style="width: @item.RevenueSharePercent.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                                </div>
+                                <small class="text-muted" style="min-width: 38px;">@item.RevenueSharePercent.ToString("0.0")%</small>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge bg-success">@item.ActiveKeys</span>
+                            <span class="text-muted">/</span>
+                            <span class="badge bg-danger">@item.RevokedKeys</span>
+                        </td>
+                        <td class="text-end @(item.RefundCount > 0 ? "text-danger fw-semibold" : "text-muted")">@item.RefundCount</td>
+                        <td class="text-end">@item.WishlistCount</td>
+                        <td class="text-end">
+                            @if (item.ReviewCount > 0)
+                            {
+                                <span>@item.AverageRating.ToString("0.0") ★</span>
+                                <small class="text-muted">(@item.ReviewCount)</small>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            var initialData = @Html.Raw(Model.RevenueChartData);
+            var canvas = document.getElementById('revenueChart');
+            var endpoint = '@Url.Action("GetRevenueData", "Dashboard", new { area = "Admin" })';
+            var exportEndpoint = '@Url.Action("ExportExcel", "Dashboard", new { area = "Admin" })';
+            var exportPdfEndpoint = '@Url.Action("ExportPdf", "Dashboard", new { area = "Admin" })';
+            var exportLink = document.getElementById('exportExcelLink');
+            var exportPdfLink = document.getElementById('exportPdfLink');
+            var fromInput = document.getElementById('fromDate');
+            var toInput = document.getElementById('toDate');
+            var groupBySelect = document.getElementById('groupBy');
+            var filterForm = document.getElementById('dashboardFilterForm');
+
+            var chart = new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: initialData.labels || [],
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'Doanh thu (₫)',
+                            data: initialData.data || [],
+                            borderColor: '#66c0f4',
+                            backgroundColor: 'rgba(102, 192, 244, 0.16)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#66c0f4',
+                            pointRadius: 3,
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Số bản bán',
+                            data: initialData.units || [],
+                            backgroundColor: 'rgba(190, 238, 17, 0.45)',
+                            borderColor: '#beee11',
+                            borderWidth: 1,
+                            borderRadius: 3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: '#c7d5e0' } },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    var value = context.parsed.y || 0;
+                                    if (context.dataset.yAxisID === 'y1') {
+                                        return context.dataset.label + ': ' + value + ' bản';
+                                    }
+                                    return context.dataset.label + ': ' + value.toLocaleString('vi-VN') + ' ₫';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#8ba6b8' },
+                            grid: { color: 'rgba(36, 56, 76, 0.6)' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            position: 'left',
+                            ticks: {
+                                color: '#8ba6b8',
+                                callback: function (value) { return Number(value).toLocaleString('vi-VN'); }
+                            },
+                            grid: { color: 'rgba(36, 56, 76, 0.6)' }
+                        },
+                        y1: {
+                            beginAtZero: true,
+                            position: 'right',
+                            ticks: {
+                                color: '#beee11',
+                                precision: 0
+                            },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+
+            function buildQuery(type) {
+                var params = new URLSearchParams();
+                params.set('type', type);
+                if (fromInput && fromInput.value) params.set('fromDate', fromInput.value);
+                if (toInput && toInput.value) params.set('toDate', toInput.value);
+                return params.toString();
+            }
+
+            document.querySelectorAll('.chart-range').forEach(function (button) {
+                button.addEventListener('click', async function () {
+                    document.querySelectorAll('.chart-range').forEach(function (b) { b.classList.remove('active'); });
+                    button.classList.add('active');
+
+                    var type = button.getAttribute('data-type');
+                    if (groupBySelect) groupBySelect.value = type;
+                    var qs = buildQuery(type);
+                    exportLink.href = exportEndpoint + '?' + qs;
+                    exportPdfLink.href = exportPdfEndpoint + '?' + qs;
+
+                    try {
+                        var response = await fetch(endpoint + '?' + qs);
+                        var json = await response.json();
+                        chart.data.labels = json.labels || [];
+                        chart.data.datasets[0].data = json.data || [];
+                        chart.data.datasets[1].data = json.units || [];
+                        chart.update();
+                    } catch (error) {
+                        console.error('Không tải được dữ liệu doanh thu', error);
+                    }
+                });
+            });
+
+            // Quick date presets
+            function fmtDate(d) {
+                return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            }
+            document.querySelectorAll('.preset-range').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var now = new Date();
+                    var start = new Date(now);
+                    var days = Number(btn.dataset.days || 0);
+                    var preset = btn.dataset.preset || '';
+
+                    if (days > 0) {
+                        start.setDate(now.getDate() - (days - 1));
+                        if (groupBySelect) groupBySelect.value = 'day';
+                    } else if (preset === 'this-month') {
+                        start = new Date(now.getFullYear(), now.getMonth(), 1);
+                        if (groupBySelect) groupBySelect.value = 'day';
+                    } else if (preset === 'this-year') {
+                        start = new Date(now.getFullYear(), 0, 1);
+                        if (groupBySelect) groupBySelect.value = 'month';
+                    }
+
+                    if (fromInput) fromInput.value = fmtDate(start);
+                    if (toInput) toInput.value = fmtDate(now);
+                    filterForm?.submit();
+                });
+            });
+
+            // DataTables + Toggle only sold games
+            if (window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable) {
+                var table = window.jQuery('#productSalesTable').DataTable({
+                    pageLength: 10,
+                    order: [[6, 'desc']],
+                    language: {
+                        search: 'Tìm sản phẩm:',
+                        lengthMenu: 'Hiện _MENU_ game',
+                        info: 'Hiển thị _START_ - _END_ / _TOTAL_ sản phẩm',
+                        infoEmpty: 'Không có dữ liệu',
+                        zeroRecords: 'Không tìm thấy sản phẩm phù hợp',
+                        paginate: { previous: 'Trước', next: 'Sau' }
+                    }
+                });
+
+                var onlySold = document.getElementById('onlySoldToggle');
+                if (onlySold) {
+                    window.jQuery.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                        if (settings.nTable.id !== 'productSalesTable' || !onlySold.checked) return true;
+                        var rowNode = table.row(dataIndex).node();
+                        return Number(rowNode?.getAttribute('data-units') || 0) > 0;
+                    });
+                    onlySold.addEventListener('change', function () { table.draw(); });
+                }
+            }
+        })();
+    </script>
+}

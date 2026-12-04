@@ -1,0 +1,251 @@
+@model List<Main.Models.Entities.SupportTicket>
+@using Main.Helpers
+@using System.Globalization
+@{
+    ViewData["Title"] = "Hỗ trợ & Hoàn tiền";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var selectedStatus = ViewBag.Status as string ?? string.Empty;
+    var selectedCategory = ViewBag.Category as string ?? string.Empty;
+    var selectedPriority = ViewBag.Priority as string ?? string.Empty;
+    var isRefundTab = string.Equals(selectedCategory, "RefundRequest", StringComparison.OrdinalIgnoreCase);
+
+    var refundTotalCount = (int)(ViewBag.RefundTotalCount ?? 0);
+    var refundPendingCount = (int)(ViewBag.RefundPendingCount ?? 0);
+    var refundApprovedCount = (int)(ViewBag.RefundApprovedCount ?? 0);
+    var refundTotalAmount = (decimal)(ViewBag.RefundTotalAmount ?? 0m);
+    var orderAmounts = ViewBag.OrderAmountsByCode as Dictionary<string, decimal> ?? new Dictionary<string, decimal>();
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Chuyển chế độ xem">
+        <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index"
+           class="btn btn-sm @(!isRefundTab ? "btn-steam" : "btn-steam-outline")">
+            <i class="bi bi-life-preserver"></i> Tất cả Ticket (@Model.Count)
+        </a>
+        <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index" asp-route-category="RefundRequest"
+           class="btn btn-sm @(isRefundTab ? "btn-steam" : "btn-steam-outline")">
+            <i class="bi bi-arrow-counterclockwise"></i> Yêu cầu Hoàn tiền (Refund)
+            @if (refundPendingCount > 0)
+            {
+                <span class="badge bg-danger ms-1">@refundPendingCount</span>
+            }
+        </a>
+    </div>
+</div>
+
+<!-- KPI Thống kê Hoàn tiền (Refund) -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-receipt"></i> Tổng yêu cầu Refund</div>
+            <div class="admin-kpi-value">@refundTotalCount</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-hourglass-split"></i> Chờ duyệt hoàn tiền</div>
+            <div class="admin-kpi-value text-warning">@refundPendingCount</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-check-circle"></i> Đã duyệt hoàn tiền</div>
+            <div class="admin-kpi-value text-success">@refundApprovedCount</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-cash-coin"></i> Tổng tiền đã hoàn</div>
+            <div class="admin-kpi-value text-info">@($"{refundTotalAmount.ToString("N0", vi)} ₫")</div>
+        </div>
+    </div>
+</div>
+
+<form method="get" asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label small text-muted mb-1">Trạng thái</label>
+        <select name="status" class="form-select form-select-sm">
+            <option value="">Tất cả</option>
+            @foreach (var option in SupportTicketDisplay.Statuses)
+            {
+                <option value="@option.Value" selected="@(selectedStatus == option.Value)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label small text-muted mb-1">Phân loại</label>
+        <select name="category" class="form-select form-select-sm">
+            <option value="">Tất cả</option>
+            @foreach (var option in SupportTicketDisplay.Categories)
+            {
+                <option value="@option.Value" selected="@(selectedCategory == option.Value)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label small text-muted mb-1">Ưu tiên</label>
+        <select name="priority" class="form-select form-select-sm">
+            <option value="">Tất cả</option>
+            @foreach (var option in SupportTicketDisplay.Priorities)
+            {
+                <option value="@option.Value" selected="@(selectedPriority == option.Value)">@option.Label</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-funnel"></i> Lọc
+        </button>
+        <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index" class="btn btn-outline-secondary btn-sm">Xóa lọc</a>
+    </div>
+</form>
+
+<div class="admin-table-card">
+    <div class="table-responsive">
+        <table id="supportTable" class="table admin-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Khách hàng</th>
+                    <th>Chủ đề / Phân loại</th>
+                    <th>Đơn hàng</th>
+                    <th>Ưu tiên</th>
+                    <th>Ảnh</th>
+                    <th>Trạng thái</th>
+                    <th>Gửi lúc</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ticket in Model)
+                {
+                    <tr>
+                        <td><code>#@ticket.Id</code></td>
+                        <td>
+                            <div class="admin-customer-name">@(ticket.User?.FullName ?? ticket.Email)</div>
+                            <div class="admin-customer-sub">@(ticket.User?.Username ?? ticket.Email)</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@ticket.Subject</div>
+                            <div class="admin-customer-sub">@SupportTicketDisplay.CategoryLabel(ticket.Category)</div>
+                        </td>
+                        <td>
+                            @if (string.IsNullOrWhiteSpace(ticket.OrderCode))
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                            else
+                            {
+                                <code>@ticket.OrderCode</code>
+                                @if (orderAmounts.TryGetValue(ticket.OrderCode, out var amt))
+                                {
+                                    <div class="admin-customer-sub text-info">@($"{amt.ToString("N0", vi)} ₫")</div>
+                                }
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @SupportTicketDisplay.PriorityBadgeClass(ticket.Priority)">
+                                @SupportTicketDisplay.PriorityLabel(ticket.Priority)
+                            </span>
+                        </td>
+                        <td>
+                            @if (string.IsNullOrWhiteSpace(ticket.AttachmentUrl))
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn p-0 border-0 bg-transparent"
+                                        data-bs-toggle="modal" data-bs-target="#attachmentPreviewModal"
+                                        data-image="@ticket.AttachmentUrl" title="Xem ảnh đính kèm">
+                                    <img src="@ticket.AttachmentUrl" alt="Ảnh đính kèm" class="support-table-thumb" />
+                                </button>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @SupportTicketDisplay.StatusBadgeClass(ticket.Status)">
+                                @SupportTicketDisplay.StatusLabel(ticket.Status)
+                            </span>
+                        </td>
+                        <td class="small">@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                @if (string.Equals(ticket.Category, "RefundRequest", StringComparison.OrdinalIgnoreCase)
+                                     && !string.IsNullOrWhiteSpace(ticket.OrderCode)
+                                     && (ticket.Status == "Open" || ticket.Status == "InProgress"))
+                                {
+                                    <form method="post" asp-area="Admin" asp-controller="SupportAdmin" asp-action="RefundRelatedOrder" class="d-inline"
+                                          onsubmit="return confirm('Xác nhận DUYỆT hoàn tiền đơn @ticket.OrderCode về Ví Frosty và thu hồi game?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@ticket.Id" />
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                        <button type="submit" class="btn btn-success btn-sm" title="Duyệt hoàn tiền về ví">
+                                            <i class="bi bi-check2-circle"></i> Duyệt hoàn
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-area="Admin" asp-controller="SupportAdmin" asp-action="RejectRefund" class="d-inline"
+                                          onsubmit="return confirm('Từ chối yêu cầu hoàn tiền #@ticket.Id?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@ticket.Id" />
+                                        <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="Từ chối hoàn tiền">
+                                            <i class="bi bi-x-circle"></i>
+                                        </button>
+                                    </form>
+                                }
+                                <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Details" asp-route-id="@ticket.Id"
+                                   class="btn btn-steam-outline btn-sm">
+                                    <i class="bi bi-chat-dots"></i> Xử lý
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="attachmentPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-dark">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">Ảnh đính kèm</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="attachmentPreviewImg" src="" alt="Ảnh đính kèm" class="img-fluid rounded" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.min.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/datatables/dataTables.min.js"></script>
+    <script>
+        new DataTable('#supportTable', {
+            pageLength: 10,
+            order: [],
+            columnDefs: [{ orderable: false, targets: [5, 8] }],
+            language: {
+                search: 'Tìm:',
+                lengthMenu: 'Hiển thị _MENU_ dòng',
+                info: 'Hiển thị _START_–_END_ / _TOTAL_ yêu cầu',
+                infoEmpty: 'Không có yêu cầu nào',
+                zeroRecords: 'Không tìm thấy yêu cầu phù hợp',
+                paginate: { previous: 'Trước', next: 'Sau' }
+            }
+        });
+
+        document.getElementById('attachmentPreviewModal')?.addEventListener('show.bs.modal', event => {
+            const trigger = event.relatedTarget;
+            const src = trigger?.getAttribute('data-image') || '';
+            document.getElementById('attachmentPreviewImg').src = src;
+        });
+    </script>
+}

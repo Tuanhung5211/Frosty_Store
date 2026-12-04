@@ -1,0 +1,768 @@
+@model FrostyStore.Models.HomeViewModel
+@using Main.Data
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext Db
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Frosty Store — Giáng Sinh Băng Giá";
+    var uiLocale = CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
+    string Num(int value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"));
+    var spotlight = Model.SpotlightGames.ToList();
+    var hero = spotlight.FirstOrDefault();
+    var offers = Model.SpecialOffers.ToList();
+    var recommended = Model.RecommendedGames.ToList();
+    var calendarGames = new List<FrostyStore.Models.GameModel>();
+    var discoveryGames = new List<FrostyStore.Models.GameModel>();
+    var cheapGames = new List<FrostyStore.Models.GameModel>();
+    var allGames = spotlight
+        .Concat(offers)
+        .Concat(Model.TopSellingGames)
+        .Concat(Model.NewReleaseGames)
+        .Concat(Model.ChristmasSpecialGames)
+        .DistinctBy(g => g.Id)
+        .ToList();
+
+    // hover-preview.js cần metadata của mọi card có data-game-id, kể cả "Community Recommends".
+    var hoverGames = allGames
+        .Concat(recommended)
+        .Concat(Model.CommunityRecommends.Select(item => item.Game))
+        .DistinctBy(g => g.Id)
+        .ToList();
+
+    calendarGames = allGames.Take(10).ToList();
+    discoveryGames = allGames.Skip(10).Take(5).ToList();
+    cheapGames = allGames.Where(g => g.SalePrice > 0 && g.SalePrice <= 200000).Take(8).ToList();
+
+    // Game trong Wishlist (hiển thị dạng rail giống "Recommended Based on the Games You Play").
+    var wishlistGames = new List<FrostyStore.Models.GameModel>();
+    var wlClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    int? wlUserId = int.TryParse(wlClaim, out var wlId) ? wlId : null;
+    var wlGuest = Context.Request.Cookies["frosty_guest"];
+    var wishlistedIds = await Db.Wishlists
+        .AsNoTracking()
+        .Where(w => wlUserId.HasValue
+            ? w.UserId == wlUserId.Value
+            : (wlGuest != null && w.User.SecurityStamp == wlGuest))
+        .Select(w => w.GameId)
+        .ToListAsync();
+
+    if (wishlistedIds.Count > 0)
+    {
+        wishlistGames = allGames
+            .Where(g => wishlistedIds.Contains(g.DbGameId))
+            .OrderByDescending(g => g.DiscountPercent)
+            .ThenBy(g => g.Title)
+            .Take(10)
+            .ToList();
+    }
+
+    string DealLabel(int discount) => discount >= 75
+        ? LanguageHelper.T("DealDeepDiscount")
+        : discount >= 60
+            ? LanguageHelper.T("DealToday")
+            : LanguageHelper.T("DealWeekend");
+
+    string Money(decimal v) => v.ToString("N0").Replace(",", ".") + "đ";
+}
+    <script id="frostyData" type="application/json">
+        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            spotlight,
+            recommended,
+            wishlist = wishlistGames,
+            games = hoverGames,
+            labels = new
+            {
+                released = LanguageHelper.T("ReleasedLabel"),
+                overallReviews = LanguageHelper.T("OverallUserReviews"),
+                userTags = LanguageHelper.T("UserTags"),
+                reviewsUnit = LanguageHelper.T("ReviewsUnit"),
+                noReviews = LanguageHelper.T("NoReviews"),
+                summaries = new System.Collections.Generic.Dictionary<string, string>
+                {
+                    ["VeryPositive"] = LanguageHelper.T("VeryPositive"),
+                    ["MostlyPositive"] = LanguageHelper.T("MostlyPositive"),
+                    ["Mixed"] = LanguageHelper.T("Mixed"),
+                    ["MostlyNegative"] = LanguageHelper.T("MostlyNegative"),
+                    ["NoReviews"] = LanguageHelper.T("NoReviews")
+                }
+            }
+        }))
+    </script>
+
+
+
+        <main id="top" class="site-container relative z-10 pb-16 pt-4">
+
+            @if (!string.IsNullOrWhiteSpace(Model.SearchTerm))
+            {
+                <!-- Kết quả tìm kiếm từ ô tìm kiếm trên Header -->
+                <section class="mt-5 rounded-md border border-slate-steel bg-store-panel p-4">
+                    <h2 class="section-title mb-1 text-sm">
+                        @string.Format(LanguageHelper.T("SearchResultsFor"), Model.SearchTerm, Model.SearchResults.Count)
+                    </h2>
+                    @if (Model.SearchResults.Count == 0)
+                    {
+                        <p class="text-xs text-steel-muted">@LanguageHelper.T("NoSearchResults")</p>
+                    }
+                    else
+                    {
+                        <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                            @foreach (var game in Model.SearchResults)
+                            {
+                                <article class="steam-card flex items-center gap-3 p-2" data-game-id="@game.Id">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id" class="shrink-0">
+                                        <img src="@game.BannerUrl" alt="@game.Title" class="h-12 w-20 rounded-sm object-cover" />
+                                    </a>
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id" class="min-w-0">
+                                        <span class="block truncate text-xs font-bold text-frost-white">@game.Title</span>
+                                        <span class="block text-[11px] font-bold text-sale-lime">@Money(game.SalePrice)</span>
+                                    </a>
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+
+            <!-- ============================================================
+                 2. HERO CAROUSEL — kiểu Steam: media lớn + panel thông tin
+                 ============================================================ -->
+            <section id="spotlight" class="pt-5" data-free-label="@LanguageHelper.T("FreeToPlay")">
+                <div class="mb-2">
+                    <h1 class="text-sm font-bold uppercase text-frost-white">@LanguageHelper.T("FeaturedRecommended")</h1>
+                </div>
+
+                <div class="steam-hero-stage">
+                    <button id="heroPrev" class="steam-hero-arrow is-prev" aria-label="Slide trước">
+                        @SteamIconHelper.Icon("chevron-left", "h-9 w-9")
+                    </button>
+                    <button id="heroNext" class="steam-hero-arrow is-next" aria-label="Slide sau">
+                        @SteamIconHelper.Icon("chevron-right", "h-9 w-9")
+                    </button>
+
+                    <div class="grid gap-2 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)]">
+                        <div class="steam-hero relative overflow-hidden bg-store-panel">
+                            <a id="heroImageLink" asp-controller="Home" asp-action="Detail" asp-route-id="@hero?.Id">
+                                <img id="heroImage" src="@(string.IsNullOrWhiteSpace(hero?.BannerUrl) ? "/images/games/placeholder.jpg" : hero.BannerUrl)" alt="@hero?.Title"
+                                     onerror="this.onerror=null;this.src='/images/games/placeholder.jpg';"
+                                     class="aspect-[616/353] w-full object-cover" />
+                            </a>
+                        </div>
+
+                        <aside class="steam-hero-panel flex flex-col p-4 lg:p-5">
+                            <a id="heroTitleLink" asp-controller="Home" asp-action="Detail" asp-route-id="@hero?.Id">
+                                <h2 id="heroCardTitle" class="truncate text-xl font-bold text-frost-white hover:text-ice-blue lg:text-2xl">@hero?.Title</h2>
+                            </a>
+                            <p class="review-positive mt-1.5">
+                                @LanguageHelper.T(hero?.ReviewSummaryKey ?? "MostlyPositive")
+                                @if ((hero?.ReviewCount ?? 0) > 0)
+                                {
+                                    <span>(@Num(hero?.ReviewCount ?? 0) @LanguageHelper.T("ReviewsUnit"))</span>
+                                }
+                            </p>
+
+                            <div id="heroThumbs" class="mt-3 grid grid-cols-2 gap-1.5">
+                                @foreach (var thumb in hero?.Thumbnails ?? new List<string>())
+                                {
+                                    <img src="@thumb" alt="preview" data-thumb
+                                         onerror="this.onerror=null;this.src='/images/games/placeholder.jpg';"
+                                         class="aspect-[16/9] w-full cursor-pointer border border-slate-steel/70 object-cover transition hover:border-ice-blue" />
+                                }
+                            </div>
+
+                            <div class="mt-auto pt-4">
+                                <div class="flex flex-wrap items-end justify-between gap-3 border-t border-slate-steel/60 pt-3">
+                                    <div class="steam-hero-rank">
+                                        @SteamIconHelper.Icon("trending", "h-7 w-7")
+                                        <div>
+                                            <p class="steam-hero-rank-title">@LanguageHelper.T("TopSeller")</p>
+                                            <p class="steam-hero-rank-desc">@LanguageHelper.T("RankedGlobally")</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="steam-hero-price">
+                                        @if ((hero?.DiscountPercent ?? 0) > 0)
+                                        {
+                                            <span id="heroBadge" class="sale-badge">-@hero?.DiscountPercent%</span>
+                                            <p id="heroOriginalPrice" class="steam-hero-old-price">@Money(hero?.OriginalPrice ?? 0)</p>
+                                        }
+                                        else
+                                        {
+                                            <span id="heroBadge" class="sale-badge hidden">-0%</span>
+                                            <p id="heroOriginalPrice" class="steam-hero-old-price hidden">@Money(hero?.OriginalPrice ?? 0)</p>
+                                        }
+                                        @if ((hero?.SalePrice ?? 0) <= 0)
+                                        {
+                                            <p id="heroPrice" class="steam-hero-price-final">@LanguageHelper.T("FreeToPlay")</p>
+                                        }
+                                        else
+                                        {
+                                            <p id="heroPrice" class="steam-hero-price-final">@Money(hero?.SalePrice ?? 0)</p>
+                                        }
+                                        @if (hero?.IsSaleActive == true && hero.SaleEndDate.HasValue)
+                                        {
+                                            <span id="heroCountdown" class="steam-hero-countdown"
+                                                  data-countdown="@hero.SaleEndDate.Value.ToString("o")"
+                                                  data-locale="@uiLocale"></span>
+                                        }
+                                        else
+                                        {
+                                            <span id="heroCountdown" class="steam-hero-countdown hidden" data-countdown="" data-locale="vi"></span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+                </div>
+
+                <div class="steam-hero-dots-row grid gap-2 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)]">
+                    <div id="heroDots" class="steam-hero-dots"></div>
+                </div>
+            </section>
+
+            <!-- ============================================================
+                 2a. ƯU ĐÃI ĐẶC BIỆT — Steam Discounts & Events
+                 ============================================================ -->
+            <section id="uu-dai-noel" class="steam-deals mt-8">
+                <div class="steam-deals-head">
+                    <h2 class="steam-deals-title">@LanguageHelper.T("SpecialOffers")</h2>
+                    <a href="#uu-dai-noel" class="steam-deals-cta">
+                        @LanguageHelper.T("ExploreDealsEvents")
+                    </a>
+                </div>
+
+                <div class="steam-deals-grid">
+                    @foreach (var game in offers)
+                    {
+                        <article class="steam-deal-card" data-game-id="@game.Id">
+                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id"
+                               class="steam-deal-link" aria-label="@game.Title">
+                                <img src="@game.BannerUrl" alt="@game.Title" loading="lazy" />
+                                <span class="steam-deal-label">@DealLabel(game.DiscountPercent)</span>
+                                <div class="steam-deal-price">
+                                    @if (game.DiscountPercent > 0)
+                                    {
+                                        <span class="pct">-@game.DiscountPercent%</span>
+                                        <span class="old">@Money(game.OriginalPrice)</span>
+                                    }
+                                    @if (game.SalePrice <= 0)
+                                    {
+                                        <span class="new">@LanguageHelper.T("FreeToPlay")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="new">@Money(game.SalePrice)</span>
+                                    }
+                                </div>
+                            </a>
+                        </article>
+                    }
+                </div>
+            </section>
+
+            <!-- ============================================================
+                 2b. GỢI Ý CÁ NHÂN HÓA — DÀNH RIÊNG CHO BẠN
+                 ============================================================ -->
+            <section id="recommended" class="steam-reco mt-8" data-carousel>
+                <div class="steam-reco-head">
+                    <h2 class="steam-reco-title">@LanguageHelper.T("RecommendedBasedOnPlay")</h2>
+                    <a asp-controller="Home" asp-action="Index" class="steam-reco-customize">
+                        @LanguageHelper.T("CustomizeExploreByTag")
+                    </a>
+                </div>
+
+                @if (recommended.Count == 0)
+                {
+                    <p class="frost-card bg-store-panel p-4 text-center text-xs text-steel-muted">
+                        @LanguageHelper.T("FeaturedRecommended")
+                    </p>
+                }
+                else
+                {
+                    <div class="steam-reco-viewport">
+                        <button type="button" class="steam-reco-arrow is-prev" data-carousel-prev aria-label="Trước">
+                            @SteamIconHelper.Icon("chevron-left", "h-8 w-8")
+                        </button>
+
+                        <div class="steam-carousel-track steam-reco-track no-scrollbar">
+                            @foreach (var game in recommended)
+                            {
+                                <article class="steam-reco-card" data-game-id="@game.Id">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id"
+                                       class="steam-reco-link" aria-label="@game.Title">
+                                        <img src="@game.BannerUrl" alt="@game.Title" loading="lazy" />
+                                        <div class="steam-reco-price">
+                                            @if (game.DiscountPercent > 0)
+                                            {
+                                                <span class="pct">-@game.DiscountPercent%</span>
+                                                <span class="old">@Money(game.OriginalPrice)</span>
+                                                <span class="new">@Money(game.SalePrice)</span>
+                                            }
+                                            else if (game.SalePrice <= 0)
+                                            {
+                                                <span class="new">@LanguageHelper.T("FreeToPlay")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="new">@Money(game.SalePrice)</span>
+                                            }
+                                        </div>
+                                    </a>
+                                </article>
+                            }
+                        </div>
+
+                        <button type="button" class="steam-reco-arrow is-next" data-carousel-next aria-label="Sau">
+                            @SteamIconHelper.Icon("chevron-right", "h-8 w-8")
+                        </button>
+                    </div>
+                    <div class="steam-carousel-dots steam-reco-dots"></div>
+                }
+            </section>
+
+            <!-- ============================================================
+                 2c. YOUR PERSONAL CALENDAR — kiểu Steam
+                 ============================================================ -->
+            <section class="steam-carousel mt-8" data-carousel>
+                <div class="steam-carousel-head mb-2 flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                        <h2 class="steam-carousel-title">@LanguageHelper.T("PersonalCalendar")</h2>
+                        <p class="steam-carousel-desc">@LanguageHelper.T("PersonalCalendarDesc")</p>
+                    </div>
+                    <div class="steam-carousel-actions">
+                        <button type="button" class="steam-carousel-nav" data-carousel-prev aria-label="Trước">
+                            @SteamIconHelper.Icon("chevron-left", "h-4 w-4")
+                        </button>
+                        <button type="button" class="steam-carousel-nav" data-carousel-next aria-label="Sau">
+                            @SteamIconHelper.Icon("chevron-right", "h-4 w-4")
+                        </button>
+                        <a asp-controller="Home" asp-action="Index" class="steam-link-btn">@LanguageHelper.T("ExploreMore")</a>
+                    </div>
+                </div>
+
+                <div id="personalCalendarTrack" class="steam-carousel-track no-scrollbar">
+                    @for (var offset = -14; offset <= 14; offset++)
+                    {
+                        var date = DateTime.Today.AddDays(offset);
+                        var isToday = offset == 0;
+                        var dayIndex = offset + 14;
+                        <div class="steam-calendar-day @(isToday ? "is-today" : "")">
+                            <p class="steam-calendar-day-head">
+                                @date.ToString("ddd dd/MM", CultureInfo.InvariantCulture).ToUpperInvariant()
+                                @if (isToday)
+                                {
+                                    <span class="ml-1 rounded-sm bg-[#66c0f4] px-1 text-[9px] font-black text-[#171d25]">TODAY</span>
+                                }
+                            </p>
+                            @if (allGames.Count > 0)
+                            {
+                                @for (var slot = 0; slot < 2; slot++)
+                                {
+                                    var game = allGames[(dayIndex * 2 + slot) % allGames.Count];
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id" data-game-id="@game.Id">
+                                        <img src="@game.BannerUrl" alt="@game.Title" />
+                                    </a>
+                                }
+                            }
+                        </div>
+                    }
+                </div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        var track = document.getElementById('personalCalendarTrack');
+                        var today = track && track.querySelector('.is-today');
+                        if (track && today) {
+                            track.scrollLeft = Math.max(0, today.offsetLeft - (track.clientWidth - today.clientWidth) / 2);
+                        }
+                    });
+                </script>
+                <div class="steam-carousel-dots"></div>
+            </section>
+
+            <!-- ============================================================
+                 2d. BECAUSE YOU PLAYED — kiểu Steam
+                 ============================================================ -->
+            <section id="because-you-played" class="steam-reco mt-8" data-carousel>
+                <div class="steam-reco-head">
+                    <h2 class="steam-reco-title">
+                        @LanguageHelper.T("BecauseYouPlayed") @hero?.Title
+                    </h2>
+                </div>
+
+                <div class="steam-reco-viewport">
+                    <button type="button" class="steam-reco-arrow is-prev" data-carousel-prev aria-label="Trước">
+                        @SteamIconHelper.Icon("chevron-left", "h-8 w-8")
+                    </button>
+
+                    <div class="steam-carousel-track steam-reco-track steam-tag-track no-scrollbar">
+                        @foreach (var game in discoveryGames)
+                        {
+                            <article class="steam-tag-card" data-game-id="@game.Id">
+                                <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id"
+                                   class="steam-tag-link" aria-label="@game.Title">
+                                    <img src="@game.BannerUrl" alt="@game.Title" loading="lazy" />
+                                </a>
+                                <div class="steam-tag-row">
+                                    @foreach (var tag in game.Tags.Take(8))
+                                    {
+                                        <span class="steam-tag-pill">@tag</span>
+                                    }
+                                </div>
+                                <div class="steam-reco-price">
+                                    @if (game.DiscountPercent > 0)
+                                    {
+                                        <span class="pct">-@game.DiscountPercent%</span>
+                                        <span class="old">@Money(game.OriginalPrice)</span>
+                                    }
+                                    @if (game.SalePrice <= 0)
+                                    {
+                                        <span class="new">@LanguageHelper.T("FreeToPlay")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="new">@Money(game.SalePrice)</span>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+
+                    <button type="button" class="steam-reco-arrow is-next" data-carousel-next aria-label="Sau">
+                        @SteamIconHelper.Icon("chevron-right", "h-8 w-8")
+                    </button>
+                </div>
+                <div class="steam-carousel-dots steam-reco-dots"></div>
+            </section>
+
+            @if (wishlistGames.Count > 0)
+            {
+                <section id="your-wishlist" class="steam-reco mt-8" data-carousel>
+                    <div class="steam-reco-head">
+                        <h2 class="steam-reco-title">
+                            @SteamIconHelper.Icon("heart", "mr-1 inline h-5 w-5") @LanguageHelper.T("YourWishlist")
+                        </h2>
+                        <a asp-controller="Wishlist" asp-action="Index" class="steam-reco-customize">
+                            @LanguageHelper.T("SeeAllWishlist")
+                        </a>
+                    </div>
+
+                    <div class="steam-reco-viewport">
+                        <button type="button" class="steam-reco-arrow is-prev" data-carousel-prev aria-label="Trước">
+                            @SteamIconHelper.Icon("chevron-left", "h-8 w-8")
+                        </button>
+
+                        <div class="steam-carousel-track steam-reco-track no-scrollbar">
+                            @foreach (var game in wishlistGames)
+                            {
+                                <article class="steam-reco-card" data-game-id="@game.Id">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id"
+                                       class="steam-reco-link" aria-label="@game.Title">
+                                        <img src="@game.BannerUrl" alt="@game.Title" loading="lazy" />
+                                        <div class="steam-reco-price">
+                                            @if (game.DiscountPercent > 0)
+                                            {
+                                                <span class="pct">-@game.DiscountPercent%</span>
+                                                <span class="old">@Money(game.OriginalPrice)</span>
+                                            }
+                                            @if (game.SalePrice <= 0)
+                                            {
+                                                <span class="new">@LanguageHelper.T("FreeToPlay")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="new">@Money(game.SalePrice)</span>
+                                            }
+                                        </div>
+                                    </a>
+                                </article>
+                            }
+                        </div>
+
+                        <button type="button" class="steam-reco-arrow is-next" data-carousel-next aria-label="Sau">
+                            @SteamIconHelper.Icon("chevron-right", "h-8 w-8")
+                        </button>
+                    </div>
+                    <div class="steam-carousel-dots steam-reco-dots"></div>
+                </section>
+            }
+
+            <!-- ============================================================
+                 4. TABBED LIST 65% + HOVER PREVIEW 35%
+                 ============================================================ -->
+            <section id="danh-muc-game" class="mt-8">
+                <div class="flex flex-wrap gap-6 border-b border-slate-steel/40">
+                    <button type="button" class="store-tab" data-tab="new">@LanguageHelper.T("PopularNewReleases")</button>
+                    <button type="button" class="store-tab is-active" data-tab="hot">@LanguageHelper.T("TopSellers")</button>
+                    <button type="button" class="store-tab" data-tab="sale">@LanguageHelper.T("ChristmasSpecials")</button>
+                </div>
+
+                <div class="mt-3 grid gap-4 md:grid-cols-[65fr_35fr]">
+                    <div class="flex min-w-0 flex-col justify-between">
+                        @foreach (var group in new[] {
+                            new { Key = "new", Items = Model.NewReleaseGames },
+                            new { Key = "hot", Items = Model.TopSellingGames },
+                            new { Key = "sale", Items = Model.ChristmasSpecialGames }
+                        })
+                        {
+                            <div class="space-y-1 @(group.Key == "hot" ? "" : "hidden")" data-tab-panel="@group.Key">
+                                @foreach (var game in group.Items)
+                                {
+                                    <article class="game-row steam-list-row flex cursor-pointer items-center gap-3 bg-[#16202d] px-2 py-1.5 transition-colors hover:bg-[#202d39]"
+                                             data-preview-row data-game-id="@game.Id" data-genre="@game.Category.ToLowerInvariant()">
+                                        <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id">
+                                            <img src="@game.BannerUrl" alt="@game.Title" class="h-[58px] w-[138px] shrink-0 object-cover" />
+                                        </a>
+                                        <div class="min-w-0 flex-1">
+                                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id">
+                                                <h4 class="truncate text-[14px] font-bold text-white hover:text-ice-blue">@game.Title</h4>
+                                            </a>
+                                            <p class="mt-1 truncate text-[10px] text-[#8f98a0]">
+                                                @game.Platform · Released: @game.ReleaseDate
+                                            </p>
+                                            <div class="mt-1 flex flex-wrap gap-1">
+                                                @foreach (var tag in game.Tags.Take(3))
+                                                {
+                                                    <span class="capsule-tag">@tag</span>
+                                                }
+                                            </div>
+                                        </div>
+                                        <div class="flex shrink-0 items-center gap-2">
+                                            @if (game.DiscountPercent > 0)
+                                            {
+                                                <span class="rounded-sm bg-[#4c6b22] px-1.5 py-0.5 text-[10px] font-bold text-[#beee11]">-@game.DiscountPercent%</span>
+                                            }
+                                            <div class="text-right">
+                                                @if (game.DiscountPercent > 0)
+                                                {
+                                                    <p class="text-[10px] text-[#7c8993] line-through">@Money(game.OriginalPrice)</p>
+                                                }
+                                                <p class="text-[12px] font-bold text-[#beee11]">@Money(game.SalePrice)</p>
+                                                @if (game.IsSaleActive && game.SaleEndDate.HasValue)
+                                                {
+                                                    <span class="capsule-tag"
+                                                          data-countdown="@game.SaleEndDate.Value.ToString("o")"
+                                                          data-locale="@uiLocale"></span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        }
+
+                        <div class="steam-see-more mt-2 flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
+                            <span>@LanguageHelper.T("SeeMore")</span>
+                            <button type="button" class="underline hover:text-white" data-see-more="new">@LanguageHelper.T("PopularNewReleases")</button>
+                            <span>@LanguageHelper.T("Or")</span>
+                            <button type="button" class="underline hover:text-white" data-see-more="all">@LanguageHelper.T("AllNewReleases")</button>
+                        </div>
+                    </div>
+
+                    <aside class="frost-card steam-preview flex h-full min-h-0 min-w-0 flex-col justify-between p-3">
+                        <div>
+                            <h3 id="previewTitle" class="truncate text-base font-bold text-white"></h3>
+                            <p id="previewDesc" class="mt-1 line-clamp-3 text-[11px] leading-relaxed text-c6d4df"></p>
+                            <p id="previewReview" class="review-positive mt-1">@LanguageHelper.T("OverallUserReviews"): Very Positive (115,465)</p>
+                            <div id="previewTags" class="preview-tags mt-2 flex flex-wrap gap-1"></div>
+                        </div>
+                        <div id="previewThumbs" class="mt-3 flex flex-col gap-1.5"></div>
+                    </aside>
+                </div>
+
+                <!-- Sidebar lọc nhanh genre (giữ hook filter.js) -->
+                <div class="mt-4 flex flex-wrap gap-2 border-t border-slate-steel/40 pt-4">
+                    @foreach (var g in new[] { "action", "adventure", "indie", "strategy", "horror", "family" })
+                    {
+                        <a asp-controller="Home" asp-action="Category" asp-route-id="@g"
+                           class="steam-category-tile" data-genre-tile="@g"
+                           style="background-image:url('https://picsum.photos/seed/cat-@g/240/120')">
+                            <span class="steam-category-label">@g.ToUpperInvariant()</span>
+                        </a>
+                    }
+                </div>
+            </section>
+
+            <!-- ============================================================
+                 4a. THE COMMUNITY RECOMMENDS — giữa Danh mục và Dưới 200k
+                 ============================================================ -->
+            @if (Model.CommunityRecommends.Count > 0)
+            {
+                <section id="community-recommends" class="mt-8 border-t border-slate-steel/40 pt-5">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="section-title text-sm sm:text-base">The Community Recommends</h2>
+                        <a asp-controller="Page" asp-action="News"
+                           class="rounded-sm bg-[#dcdedf] px-2 py-1 text-[10px] font-semibold text-[#171d25] hover:bg-white">
+                            Tùy chỉnh · Khám phá theo tag
+                        </a>
+                    </div>
+
+                    <div class="relative" data-community-carousel>
+                        @for (var i = 0; i < Model.CommunityRecommends.Count; i++)
+                        {
+                            var rec = Model.CommunityRecommends[i];
+                            var image = string.IsNullOrWhiteSpace(rec.Game.BannerUrl) ? "/images/games/placeholder.jpg" : rec.Game.BannerUrl;
+                            var avatar = string.IsNullOrWhiteSpace(rec.ReviewerAvatar) ? "/images/games/placeholder.jpg" : rec.ReviewerAvatar;
+                            <article class="community-slide @(i == 0 ? "" : "hidden")" data-community-slide="@i"
+                                     data-game-id="@rec.Game.Id" data-hover-video-only>
+                                <div class="community-recommend-card grid overflow-hidden rounded-md border border-slate-steel bg-[#16202d] md:grid-cols-[58fr_42fr]">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@rec.Game.Id"
+                                       class="community-media relative block aspect-video w-full overflow-hidden bg-[#0b1016]">
+                                        <img src="@image" alt="" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-md" />
+                                        <img src="@image" alt="@rec.Game.Title" class="relative z-[1] h-full w-full object-contain" />
+                                    </a>
+                                    <div class="flex min-w-0 flex-col overflow-hidden p-4 sm:p-5">
+                                        <a asp-controller="Home" asp-action="Detail" asp-route-id="@rec.Game.Id">
+                                            <h3 class="text-lg font-bold text-white hover:text-ice-blue">@rec.Game.Title</h3>
+                                        </a>
+                                        <blockquote class="mt-2 line-clamp-4 text-[12px] leading-relaxed text-c6d4df">
+                                            “@rec.Quote”
+                                        </blockquote>
+                                        <a asp-controller="Home" asp-action="Detail" asp-route-id="@rec.Game.Id" asp-fragment="reviews"
+                                           class="mt-1 self-end text-[11px] text-link-blue hover:underline">Read Entire Review</a>
+
+                                        <div class="mt-4 flex items-center gap-2 border-t border-slate-steel/40 pt-3">
+                                            <img src="@avatar" alt="@rec.ReviewerName" class="h-8 w-8 rounded-sm object-cover" />
+                                            <div class="min-w-0">
+                                                <p class="truncate text-[11px] font-bold text-white">@rec.ReviewerName</p>
+                                                <p class="truncate text-[10px] text-steel-muted">
+                                                    @rec.Hours · @rec.HelpfulCount people found this review helpful
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div class="mt-auto pt-4 text-right">
+                                            <span class="inline-block rounded-sm bg-[#101822] px-2 py-1 text-[11px] font-bold text-white">
+                                                @(rec.Game.SalePrice <= 0 ? "Free To Play" : Money(rec.Game.SalePrice))
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        }
+
+                        <button type="button" data-community-prev aria-label="Slide trước"
+                                class="steam-carousel-nav absolute left-2 top-1/2 z-10 h-10 w-10 -translate-y-1/2 border-0 bg-black/20 text-white hover:bg-black/40">
+                            @SteamIconHelper.Icon("chevron-left", "h-6 w-6")
+                        </button>
+                        <button type="button" data-community-next aria-label="Slide sau"
+                                class="steam-carousel-nav absolute right-2 top-1/2 z-10 h-10 w-10 -translate-y-1/2 border-0 bg-black/20 text-white hover:bg-black/40">
+                            @SteamIconHelper.Icon("chevron-right", "h-6 w-6")
+                        </button>
+
+                        <div class="mt-2 flex justify-center gap-1">
+                            @for (var i = 0; i < Model.CommunityRecommends.Count; i++)
+                            {
+                                <button type="button" data-community-dot="@i" aria-label="Slide @(i + 1)"
+                                        class="steam-carousel-dot @(i == 0 ? "is-active" : "")"></button>
+                            }
+                        </div>
+                    </div>
+                </section>
+
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        var root = document.querySelector('[data-community-carousel]');
+                        if (!root) return;
+                        var slides = Array.prototype.slice.call(root.querySelectorAll('[data-community-slide]'));
+                        var dots = Array.prototype.slice.call(root.querySelectorAll('[data-community-dot]'));
+                        if (!slides.length) return;
+                        var index = 0;
+
+                        function show(next) {
+                            index = (next + slides.length) % slides.length;
+                            slides.forEach(function (slide, i) {
+                                slide.classList.toggle('hidden', i !== index);
+                            });
+                            dots.forEach(function (dot, i) {
+                                dot.classList.toggle('is-active', i === index);
+                            });
+                        }
+
+                        root.querySelector('[data-community-prev]')?.addEventListener('click', function () { show(index - 1); });
+                        root.querySelector('[data-community-next]')?.addEventListener('click', function () { show(index + 1); });
+                        dots.forEach(function (dot, i) { dot.addEventListener('click', function () { show(i); }); });
+                        show(0);
+                    });
+                </script>
+            }
+
+            <!-- ============================================================
+                 4b. UNDER 200.000Đ — carousel giá rẻ kiểu Steam
+                 ============================================================ -->
+            @if (cheapGames.Count > 0)
+            {
+                <section id="under-200k" class="steam-reco mt-8" data-carousel>
+                    <div class="steam-reco-head">
+                        <h2 class="steam-reco-title">@LanguageHelper.T("Under200k")</h2>
+                        <div class="steam-under-links">
+                            <span class="steam-under-label">@LanguageHelper.T("SeeMore")</span>
+                            <a href="#under-200k" class="steam-reco-customize">@LanguageHelper.T("Under200k")</a>
+                            <a href="#under-200k" class="steam-reco-customize">@LanguageHelper.T("Under100k")</a>
+                        </div>
+                    </div>
+
+                    <div class="steam-reco-viewport">
+                        <button type="button" class="steam-reco-arrow is-prev" data-carousel-prev aria-label="Trước">
+                            @SteamIconHelper.Icon("chevron-left", "h-8 w-8")
+                        </button>
+
+                        <div class="steam-carousel-track steam-reco-track no-scrollbar">
+                            @foreach (var game in cheapGames)
+                            {
+                                <article class="steam-reco-card" data-game-id="@game.Id">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@game.Id"
+                                       class="steam-reco-link" aria-label="@game.Title">
+                                        <img src="@game.BannerUrl" alt="@game.Title" loading="lazy" />
+                                        <div class="steam-reco-price">
+                                            @if (game.DiscountPercent > 0)
+                                            {
+                                                <span class="pct">-@game.DiscountPercent%</span>
+                                                <span class="old">@Money(game.OriginalPrice)</span>
+                                            }
+                                            @if (game.SalePrice <= 0)
+                                            {
+                                                <span class="new">@LanguageHelper.T("FreeToPlay")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="new">@Money(game.SalePrice)</span>
+                                            }
+                                        </div>
+                                    </a>
+                                </article>
+                            }
+                        </div>
+
+                        <button type="button" class="steam-reco-arrow is-next" data-carousel-next aria-label="Sau">
+                            @SteamIconHelper.Icon("chevron-right", "h-8 w-8")
+                        </button>
+                    </div>
+                    <div class="steam-carousel-dots steam-reco-dots"></div>
+                </section>
+            }
+
+            <!-- ============================================================
+                 6. COMMUNITY REVIEWS (đã bỏ)
+                 ============================================================ -->
+        </main>
+
+
+    <!-- Mobile sticky buy bar -->
+    <div class="fixed inset-x-0 bottom-0 z-30 bg-store-panel/95 p-2 backdrop-blur md:hidden">
+        <button class="btn-primary w-full text-xs"
+                data-cart-add data-game-id="@hero?.DbGameId"
+                data-title="@hero?.Title" data-image="@hero?.BannerUrl"
+                data-price="@(hero?.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture))">@LanguageHelper.T("AddToCart") · @LanguageHelper.T("ChristmasPrice")</button>
+    </div>
+
+    <!-- ============================================================
+         8. ORDER MODAL
+         ============================================================ -->
+
+@section Scripts {
+    <script src="~/lib/hls/hls.min.js"></script>
+}
+
+

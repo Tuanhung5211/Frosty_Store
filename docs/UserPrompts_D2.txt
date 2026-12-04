@@ -1,0 +1,80 @@
+[D2.1] Trang Top Charts (Public) - Bang xep hang game ban chay dung Dapper + DataTables
+- Cai NuGet Dapper 2.1.66 vao project Main
+- Models/Dtos/TopChartItemDto: Id, Title, CoverImagePath, TotalSold, TotalRevenue, Price
+- Data/Dapper/TopChartRepository: inject IConfiguration lay connection string,
+  GetTopSellingGames(top = 20) dung raw SQL JOIN Games/OrderItems/Orders,
+  WHERE Status='Completed', GROUP BY game, ORDER BY SUM(Quantity) DESC, TOP (@Top)
+- Dang ky TopChartRepository vao DI (Scoped) trong Program.cs
+- Controllers/TopChartsController: [HttpGet] Index(), KHONG [Authorize] - ai cung xem
+- Views/TopCharts/Index.cshtml: header TOP CHARTS + phu de, bang DataTables
+  (Hang, Anh, Ten, Doanh thu, So luong ban, Gia hien tai, Xem), badge top 1-3
+  vang/bac/dong + icon trophy, trang thai rong "Chua co du lieu ban hang"
+- _Layout: link TOP CHARTS -> /TopCharts, them RenderSection Styles
+- CSS: .topchart-panel, .topchart-table, .topchart-thumb, .topchart-rank(.gold/.silver/.bronze),
+  DataTables dark accent vang
+- Test: trang rong -> thong bao; player1 mua Cyber Racer + Kingdom Builder (600k)
+  -> thanh toan; anon xem /TopCharts thay 2 game rank 1/2 dung so lieu;
+  search "Cyber" con 1 dong; sort Doanh thu asc/desc dung; khong loi console
+
+[D2.4] Review / Rating game (chi user da mua moi duoc danh gia)
+- Entity Review (Id, UserId, GameId, Rating 1-5, Content max1000, CreatedAt, UpdatedAt)
+  + nav User/Game; DbContext DbSet<Review>, config unique (UserId,GameId),
+  CHECK CK_Reviews_Rating, User Cascade, Game Restrict; migration AddReview
+- ViewModels/Review: ReviewItemViewModel, ReviewListViewModel (AverageRating, TotalReviews,
+  HasPurchased, HasReviewed, MyRating, MyContent, GameId, GameTitle)
+- ReviewController [Authorize]: SubmitReview(gameId, rating, content) kiem tra da mua
+  (GameKeys + Order Completed), upsert review, TempData Success; DeleteReview(reviewId)
+  chi owner duoc xoa
+- HomeController.Detail bo sung load Reviews + User, tinh AverageRating, HasPurchased,
+  HasReviewed, MyRating/MyContent, truyen qua ViewBag.ReviewList
+- Partial Views/Shared/_StarRating.cshtml (double -> sao day/nua/rong)
+- Views/Home/Detail.cshtml: sao trung binh canh gia, section "Danh gia tu nguoi choi"
+  voi form (star-input radio + textarea) cho user da mua chua review, form sua + nut xoa
+  cho da review, thong bao can mua / dang nhap, danh sach review card, empty state
+- CSS: .detail-rating, .star-rating, .review-section, .review-card, .review-form,
+  .star-input (radio + CSS highlight), .review-stars
+- Test: player1 chua mua -> thong bao can mua, khong form; mua Cyber Racer -> form;
+  submit 5 sao "Tuyet voi!" -> avg 5.0/5 + review hien; player2 chua mua -> khong form
+  nhung thay review + avg; player2 POST bi tu choi; sua 3 sao -> avg 3.0; xoa -> empty
+  state + avg 0; anon -> "Dang nhap de danh gia"; check constraint + unique index
+
+
+[D2.3] Profile ca nhan + Doi mat khau
+- ViewModels/Profile/ProfileViewModel (Username, Email, FullName, Country, JoinedAt, WalletBalance)
+  va ChangePasswordViewModel (OldPassword, NewPassword, ConfirmNewPassword)
+- ProfileController [Authorize]: Index GET/POST, ChangePassword GET/POST
+- Index POST: validate Email (format + unique tru chinh user), FullName; cap nhat Email,
+  FullName, Country, UpdatedAt; TempData Success
+- ChangePassword POST: kiem tra New != Old, Confirm == New, verify OldPassword bang
+  PasswordHasher, hash mat khau moi, cap nhat UpdatedAt
+- Views: Profile/Index (card avatar/username/ngay tham gia/vi + form chinh sua),
+  Profile/ChangePassword (form 3 truong + link Quay lai)
+- Navbar: dropdown user (Thong tin ca nhan, Doi mat khau, divider, Dang xuat POST)
+- CSS: .profile-card, .profile-card-narrow, .profile-avatar, .profile-info-row
+- Entity User: them Country (nvarchar100), JoinedAt (datetime2, default SYSUTCDATETIME()),
+  UpdatedAt (datetime2 nullable); migration AddUserProfileFields; DbContext config
+- Test: player1 xem profile; doi email player1_new; email trung admin -> bao loi;
+  sai old password -> bao loi; new == old -> bao loi; doi mat khau 123456->654321,
+  login cu bi tu choi, login moi ok; restore 123456; anon /Profile -> redirect Login;
+  navbar dropdown co link /Profile va /Profile/ChangePassword
+
+
+[D2.2] Store nang cao - Tim kiem, Loc the loai, Sap xep, Phan trang
+- ViewModel Store/StoreViewModel: Games, Genres, Keyword, GenreId, SortBy, Page,
+  PageSize, TotalPages, TotalGames, HasFilter
+- HomeController.Index(keyword, genreId, sortBy, page=1): pageSize = 6,
+  query AsNoTracking + Include(Genres) + Where(!IsDeleted && Status=Approved),
+  loc Title.Contains(keyword), Genres.Any(id), CountAsync truoc khi phan trang,
+  sort newest (Id desc) / price_asc / price_desc, Skip((page-1)*pageSize).Take(pageSize)
+- View Home/Index.cshtml: filter bar GET (search, genre, sort, Tim kiem, Xoa bo loc),
+  dong "Tim thay X game voi tu khoa Y", grid 3 cot game-card, phan trang Bootstrap
+  giu keyword/genreId/sortBy qua asp-route-*, empty state
+- CSS: .store-filter-bar, .store-filter-search, .store-result-summary, .store-pagination
+  (+ .active #66c0f4 / #171a21)
+- DbSeeder: tach SeedBaseDataAsync + SeedExtraGamesAsync (idempotent theo Title),
+  them 5 game mau (Neon Strike, Mystic Legends, Dragon Realm, Shadow Protocol,
+  Frost Kingdom) -> 11 game de test phan trang 2 trang
+- Test: mac dinh 6 game + 2 trang; search Cyber -> 1 game; loc Nhap vai -> 5 game;
+  sort tang -> Pixel Warrior (100k) dau; sort giam -> Kingdom Builder (400k) dau;
+  page 2 giu filter tren URL; keyword khong khop -> thong bao rong
+

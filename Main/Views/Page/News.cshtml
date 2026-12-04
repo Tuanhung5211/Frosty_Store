@@ -1,0 +1,81 @@
+@{
+    ViewData["Title"] = "Tin tức & Cập nhật";
+}
+
+<section class="store-hero mb-4">
+    <h1 class="store-title h3 mb-2">Tin tức &amp; Cập nhật</h1>
+    <p class="store-subtitle mb-0">Những cập nhật mới nhất từ đội ngũ Frosty Store.</p>
+</section>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <article class="news-card">
+            <div class="news-date">01/11/2026</div>
+            <h2 class="h5 text-white">Frosty Store ra mắt chính thức</h2>
+            <p class="text-muted mb-2">
+                Sàn game Frosty Store chính thức hoạt động với 6 tựa game đầu tiên, giỏ hàng Session và thanh toán VietQR.
+            </p>
+            <details>
+                <summary>Đọc thêm</summary>
+                <p>
+                    Phiên bản đầu tiên tập trung vào luồng mua game cơ bản: đăng ký tài khoản, duyệt Store,
+                    thêm vào giỏ, đặt hàng và nhận mã QR thanh toán. Các tính năng ví, thư viện game và
+                    dashboard Admin được bổ sung ở các phiên bản sau.
+                </p>
+            </details>
+        </article>
+    </div>
+
+    <div class="col-lg-6">
+        <article class="news-card">
+            <div class="news-date">05/11/2026</div>
+            <h2 class="h5 text-white">VietQR — Thanh toán nhanh chóng</h2>
+            <p class="text-muted mb-2">
+                Tích hợp mã QR theo chuẩn EMVCo với CRC16-CCITT, quét được bằng app ngân hàng thật.
+            </p>
+            <details>
+                <summary>Đọc thêm</summary>
+                <p>
+                    Payload được dựng thủ công theo cấu trúc TLV của EMVCo, kèm mã kiểm tra CRC16-CCITT.
+                    Người dùng có thể mở app ngân hàng (Vietcombank, BIN 970436) để quét mã, hoặc dùng nút
+                    giả lập trong chế độ demo để hoàn tất đơn hàng ngay.
+                </p>
+            </details>
+        </article>
+    </div>
+
+    <div class="col-lg-6">
+        <article class="news-card">
+            <div class="news-date">10/11/2026</div>
+            <h2 class="h5 text-white">Bảo mật tài khoản với Cookie Authentication</h2>
+            <p class="text-muted mb-2">
+                Phân quyền Admin/Player rõ ràng, mật khẩu được hash và dữ liệu đầu vào được kiểm tra nhiều lớp.
+            </p>
+            <details>
+                <summary>Đọc thêm</summary>
+                <p>
+                    Hệ thống dùng Cookie Authentication với các claim NameIdentifier, Name và Role.
+                    Mật khẩu được hash bằng PasswordHasher của ASP.NET Identity; dữ liệu đầu vào được
+                    kiểm tra bằng Data Annotations, FluentValidation và ràng buộc ở cơ sở dữ liệu.
+                </p>
+            </details>
+        </article>
+    </div>
+
+    <div class="col-lg-6">
+        <article class="news-card">
+            <div class="news-date">16/11/2026</div>
+            <h2 class="h5 text-white">Top Charts & Dashboard doanh thu</h2>
+            <p class="text-muted mb-2">
+                Bảng xếp hạng game bán chạy dùng Dapper, dashboard Chart.js theo Ngày/Tháng/Năm.
+            </p>
+            <details>
+                <summary>Đọc thêm</summary>
+                <p>
+                    Top Charts dùng raw SQL tách biệt EF Core để tối ưu tốc độ. Dashboard Admin cung cấp
+                    ba KPI và biểu đồ đường doanh thu, giúp thấy rõ "góc độ kinh tế" của dự án.
+                </p>
+            </details>
+        </article>
+    </div>
+</div>

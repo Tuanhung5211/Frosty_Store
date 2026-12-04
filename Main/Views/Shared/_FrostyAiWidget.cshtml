@@ -1,0 +1,60 @@
+@{
+    var aiAuthenticated = User.Identity?.IsAuthenticated == true;
+}
+
+<div id="frostyAi" class="frosty-ai" data-authenticated="@(aiAuthenticated ? "true" : "false")">
+    <button type="button" id="frostyAiToggle" class="frosty-ai-launcher"
+            aria-label="Mở Frosty AI Concierge" aria-expanded="false" aria-controls="frostyAiPanel">
+        <span class="frosty-ai-launcher-ping" aria-hidden="true"></span>
+        <span class="frosty-ai-launcher-orb" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="7.5" width="16" height="12" rx="3.2" />
+                <path d="M12 3.2v4.3M8.5 19.5v2M15.5 19.5v2M2.2 11.5v4M21.8 11.5v4" />
+                <circle cx="9" cy="13.2" r="1.1" fill="currentColor" stroke="none" />
+                <circle cx="15" cy="13.2" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+        </span>
+        <span class="frosty-ai-launcher-text">Frosty AI</span>
+    </button>
+
+    <section id="frostyAiPanel" class="frosty-ai-panel" aria-label="Frosty AI Concierge" hidden>
+        <header class="frosty-ai-head">
+            <span class="frosty-ai-avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="7.5" width="16" height="12" rx="3.2" />
+                    <path d="M12 3.2v4.3M8.5 19.5v2M15.5 19.5v2" />
+                    <circle cx="9" cy="13.2" r="1.1" fill="currentColor" stroke="none" />
+                    <circle cx="15" cy="13.2" r="1.1" fill="currentColor" stroke="none" />
+                </svg>
+            </span>
+            <div class="frosty-ai-head-copy">
+                <p class="frosty-ai-title">Frosty AI Concierge</p>
+                <p class="frosty-ai-subtitle"><span class="frosty-ai-dot" aria-hidden="true"></span> Trợ lý Game · Trực tuyến</p>
+            </div>
+            <button type="button" id="frostyAiClose" class="frosty-ai-close" aria-label="Đóng cửa sổ chat">✕</button>
+        </header>
+
+        <div class="frosty-ai-chips" id="frostyAiChips">
+            <button type="button" class="frosty-ai-chip" data-ai-chip="🎮 Gợi ý game dưới 200k">🎮 Gợi ý game dưới 200k</button>
+            <button type="button" class="frosty-ai-chip" data-ai-chip="🔥 Game nhập vai hay nhất">🔥 Game nhập vai hay nhất</button>
+            <button type="button" class="frosty-ai-chip" data-ai-chip="❓ Hướng dẫn mua hàng">❓ Hướng dẫn mua hàng</button>
+        </div>
+
+        <div class="frosty-ai-messages" id="frostyAiMessages" role="log" aria-live="polite"></div>
+
+        <form class="frosty-ai-compose" id="frostyAiForm" autocomplete="off">
+            <textarea id="frostyAiInput" rows="1" maxlength="1000"
+                      placeholder="Hỏi Frosty AI về game, cấu hình, thanh toán..."
+                      aria-label="Câu hỏi cho Frosty AI"></textarea>
+            <button type="submit" id="frostyAiSend" class="frosty-ai-send" aria-label="Gửi câu hỏi">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 3.5 10.8 14.2M21.5 3.5l-6.8 17-3.9-6.3-6.3-3.9 17-6.8Z" />
+                </svg>
+            </button>
+        </form>
+        <p class="frosty-ai-footnote">Frosty AI trả lời dựa trên dữ liệu cửa hàng. Đừng gửi thông tin nhạy cảm.</p>
+    </section>
+</div>

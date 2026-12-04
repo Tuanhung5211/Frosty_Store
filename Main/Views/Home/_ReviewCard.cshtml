@@ -1,0 +1,83 @@
+@model (FrostyStore.Models.CustomerReview Review, string Column)
+@{
+    var r = Model.Review;
+    var column = Model.Column;
+    var isRecentCol = column == "recent";
+}
+
+<article class="steam-review-card" data-review-card data-column="@column"
+         data-review-id="@r.Id"
+         data-user-vote="@r.CurrentUserVote"
+         data-positive="@(r.IsRecommended ? "1" : "0")"
+         data-purchase="@r.PurchaseType"
+         data-language="@r.Language"
+         data-days="@r.DaysAgo"
+         data-rating="@r.Rating"
+         data-playtime="@r.PlaytimeHours.ToString("0", System.Globalization.CultureInfo.InvariantCulture)"
+         data-helpful="@r.HelpfulCount"
+         data-funny="@r.FunnyCount">
+    <div class="@(isRecentCol ? "space-y-2.5" : "flex flex-col gap-4 sm:flex-row")">
+        @if (!isRecentCol)
+        {
+            <!-- Author column (Steam Left Column) -->
+            <div class="flex shrink-0 items-start gap-2.5 sm:w-[175px]">
+                <img src="@r.Avatar" alt="@r.Username" class="h-9 w-9 shrink-0 border border-[#4b6174] object-cover" />
+                <div class="min-w-0 leading-tight">
+                    <p class="truncate text-[12px] font-bold text-[#c1dbf4]">@r.Username</p>
+                    <p class="mt-0.5 text-[10px] text-[#8091a2]">@r.ReviewCount</p>
+                </div>
+            </div>
+        }
+
+        <div class="min-w-0 flex-1">
+            <!-- Steam Recommended / Not Recommended Header Bar -->
+            <div class="steam-review-header @(r.IsRecommended ? "is-pos" : "is-neg")">
+                <div class="steam-review-thumb @(r.IsRecommended ? "is-pos" : "is-neg")">
+                    @SteamIconHelper.Icon("thumbs-up", r.IsRecommended ? "h-5 w-5" : "h-5 w-5 rotate-180")
+                </div>
+                <div class="min-w-0 flex-1 leading-tight">
+                    <p class="text-[14px] font-normal text-white">
+                        @(r.IsRecommended ? LanguageHelper.T("ReviewPositive") : LanguageHelper.T("ReviewNegative"))
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-[#8091a2]">@r.HoursOnRecord</p>
+                </div>
+                @if (r.PurchaseType == "frosty")
+                {
+                    <span class="shrink-0 text-[#66c0f4]/80" title="@LanguageHelper.T("PurchaseFrosty")">
+                        @SteamIconHelper.Icon("steam", "h-4 w-4")
+                    </span>
+                }
+            </div>
+
+            <p class="mt-2 text-[10px] uppercase tracking-wider text-[#8091a2]">
+                @LanguageHelper.T("RecentlyPosted"): @r.PostDate
+                @if (isRecentCol)
+                {
+                    <span class="ml-2 font-semibold text-[#c1dbf4]">· @r.Username</span>
+                }
+            </p>
+
+            <p class="steam-review-text mt-2">@r.ReviewText</p>
+
+            @if (!isRecentCol && !string.IsNullOrWhiteSpace(r.ReviewerSpecs))
+            {
+                <p class="steam-review-specs">@LanguageHelper.T("ReviewerSpecs"): @r.ReviewerSpecs</p>
+            }
+
+            <div class="mt-3 border-t border-[#2a475e]/45 pt-2.5">
+                <p class="mb-1.5 text-[11px] text-[#8091a2]">Was this review helpful?</p>
+                <div class="steam-review-votes mt-0">
+                    <button type="button" class="steam-helpful-btn" data-vote="helpful">
+                        @SteamIconHelper.Icon("thumbs-up", "h-3.5 w-3.5") @LanguageHelper.T("Yes") (<span data-helpful-count>@r.HelpfulCount</span>)
+                    </button>
+                    <button type="button" class="steam-helpful-btn" data-vote="funny">
+                        @SteamIconHelper.Icon("funny", "h-3.5 w-3.5") @LanguageHelper.T("Funny") (<span data-funny-count>@r.FunnyCount</span>)
+                    </button>
+                </div>
+                <p class="mt-1.5 text-[10px] text-[#647580]">
+                    <span data-helpful-label>@r.HelpfulCount</span> @LanguageHelper.T("FoundHelpful")
+                </p>
+            </div>
+        </div>
+    </div>
+</article>

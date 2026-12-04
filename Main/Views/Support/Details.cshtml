@@ -1,0 +1,136 @@
+@model Main.Models.ViewModels.Support.SupportTicketDetailsViewModel
+@using Main.Helpers
+@{
+    ViewData["Title"] = $"Yêu cầu hỗ trợ #{Model.Ticket.Id}";
+    var ticket = Model.Ticket;
+    var isClosed = SupportTicketDisplay.IsClosed(ticket.Status);
+}
+
+<section class="store-hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <a asp-controller="Support" asp-action="Index" class="small text-decoration-none">
+                <i class="bi bi-arrow-left"></i> Quay lại trung tâm hỗ trợ
+            </a>
+            <h1 class="store-title h3 mb-2 mt-1">#@ticket.Id · @ticket.Subject</h1>
+            <p class="store-subtitle mb-0">
+                Gửi lúc @ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                @if (ticket.UpdatedAt.HasValue)
+                {
+                    <span> · Cập nhật @ticket.UpdatedAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                }
+            </p>
+        </div>
+        <div class="text-end">
+            <span class="badge @SupportTicketDisplay.StatusBadgeClass(ticket.Status) mb-2">@SupportTicketDisplay.StatusLabel(ticket.Status)</span>
+            <div class="small text-muted">@SupportTicketDisplay.CategoryLabel(ticket.Category)</div>
+            <span class="badge @SupportTicketDisplay.PriorityBadgeClass(ticket.Priority)">Ưu tiên: @SupportTicketDisplay.PriorityLabel(ticket.Priority)</span>
+        </div>
+    </div>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="support-timeline">
+            <article class="support-message is-user">
+                <div class="support-message-head">
+                    <span class="support-avatar"><i class="bi bi-person"></i></span>
+                    <div>
+                        <strong>Bạn</strong>
+                        <div class="small text-muted">@ticket.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                </div>
+                <div class="support-message-body">@ticket.Message</div>
+            </article>
+
+            @foreach (var message in Model.Messages)
+            {
+                <article class="support-message @(message.IsFromAdmin ? "is-admin" : "is-user")">
+                    <div class="support-message-head">
+                        <span class="support-avatar">
+                            <i class="bi @(message.IsFromAdmin ? "bi-headset" : "bi-person")"></i>
+                        </span>
+                        <div>
+                            <strong>@(message.IsFromAdmin ? "Hỗ trợ viên Frosty" : "Bạn")</strong>
+                            <div class="small text-muted">@message.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        </div>
+                    </div>
+                    <div class="support-message-body">@message.Content</div>
+                </article>
+            }
+        </div>
+
+        @if (isClosed)
+        {
+            <div class="alert alert-secondary mt-3">
+                <i class="bi bi-lock"></i> Ticket này đã đóng. Nếu cần hỗ trợ thêm, vui lòng tạo ticket mới.
+            </div>
+        }
+        else
+        {
+            <div class="support-form-card mt-3">
+                <h2 class="h6 text-white mb-2">Gửi phản hồi</h2>
+                <form asp-controller="Support" asp-action="Reply" asp-route-id="@ticket.Id" method="post" class="row g-2">
+                    @Html.AntiForgeryToken()
+                    <div class="col-12">
+                        <textarea name="message" rows="4" class="form-control" maxlength="2000"
+                                  placeholder="Nhập nội dung phản hồi cho đội ngũ hỗ trợ..."></textarea>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-steam">
+                            <i class="bi bi-reply"></i> Gửi phản hồi
+                        </button>
+                    </div>
+                </form>
+
+                <form asp-controller="Support" asp-action="ConfirmResolved" asp-route-id="@ticket.Id" method="post" class="mt-2"
+                      onsubmit="return confirm('Xác nhận ticket đã được giải quyết và đóng lại?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check2-circle"></i> Xác nhận đã giải quyết
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <div class="support-form-card">
+            <h2 class="h6 text-white mb-3">Thông tin ticket</h2>
+            <dl class="row small mb-0">
+                <dt class="col-5 text-muted">Email</dt>
+                <dd class="col-7">@ticket.Email</dd>
+
+                <dt class="col-5 text-muted">Mã đơn</dt>
+                <dd class="col-7">
+                    @if (string.IsNullOrWhiteSpace(ticket.OrderCode))
+                    {
+                        <span class="text-muted">—</span>
+                    }
+                    else
+                    {
+                        <code>@ticket.OrderCode</code>
+                    }
+                </dd>
+
+                <dt class="col-5 text-muted">Danh mục</dt>
+                <dd class="col-7">@SupportTicketDisplay.CategoryLabel(ticket.Category)</dd>
+
+                <dt class="col-5 text-muted">Ưu tiên</dt>
+                <dd class="col-7">@SupportTicketDisplay.PriorityLabel(ticket.Priority)</dd>
+
+                <dt class="col-5 text-muted">Trạng thái</dt>
+                <dd class="col-7">@SupportTicketDisplay.StatusLabel(ticket.Status)</dd>
+            </dl>
+
+            @if (!string.IsNullOrWhiteSpace(ticket.AttachmentUrl))
+            {
+                <hr />
+                <p class="small text-muted mb-2">Ảnh đính kèm</p>
+                <a href="@ticket.AttachmentUrl" target="_blank" rel="noopener">
+                    <img src="@ticket.AttachmentUrl" alt="Ảnh đính kèm" class="img-fluid rounded border support-attachment-thumb" />
+                </a>
+            }
+        </div>
+    </div>
+</div>

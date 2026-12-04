@@ -1,0 +1,203 @@
+@model Main.Models.ViewModels.Support.SupportTicketViewModel
+@using Main.Helpers
+@{
+    ViewData["Title"] = "Trung tâm Hỗ trợ";
+    var authenticated = User.Identity?.IsAuthenticated == true;
+}
+
+<section class="store-hero mb-4">
+    <h1 class="store-title h3 mb-2">
+        <i class="bi bi-life-preserver"></i> Trung tâm Hỗ trợ
+    </h1>
+    <p class="store-subtitle mb-0">Gửi yêu cầu về thanh toán, tài khoản, lỗi game hoặc hoàn tiền. Đội ngũ Frosty phản hồi trong 24 giờ.</p>
+</section>
+
+<section class="mb-4">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h6 text-white mb-0"><i class="bi bi-lightning-charge"></i> Khóa hướng dẫn nhanh</h2>
+        <span class="small text-muted">FAQ Quick Answers</span>
+    </div>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+        <div class="col">
+            <article class="support-quick-card h-100">
+                <div class="support-quick-icon"><i class="bi bi-key"></i></div>
+                <h3>Cách lấy Game Key</h3>
+                <p>Mở <strong>Lịch sử đơn hàng</strong> → chọn đơn <strong>Completed</strong> → bấm <strong>Hóa đơn</strong>. Game Key nằm trong cột “Game Key”.</p>
+            </article>
+        </div>
+        <div class="col">
+            <article class="support-quick-card h-100">
+                <div class="support-quick-icon"><i class="bi bi-qr-code"></i></div>
+                <h3>VietQR chưa khớp đơn</h3>
+                <p>Mở đơn đang chờ và bấm <strong>Tôi đã chuyển khoản</strong>. Nếu vẫn chưa cập nhật, gửi ticket loại <strong>Thanh toán</strong> kèm mã đơn và ảnh giao dịch.</p>
+            </article>
+        </div>
+        <div class="col">
+            <article class="support-quick-card h-100">
+                <div class="support-quick-icon"><i class="bi bi-arrow-counterclockwise"></i></div>
+                <h3>Hoàn tiền 14 ngày / 2 giờ</h3>
+                <p>Hỗ trợ hoàn tiền trong <strong>14 ngày</strong> kể từ ngày mua; các yêu cầu có thời gian chơi <strong>dưới 2 giờ</strong> được ưu tiên xử lý.</p>
+            </article>
+        </div>
+        <div class="col">
+            <article class="support-quick-card h-100">
+                <div class="support-quick-icon"><i class="bi bi-shield-lock"></i></div>
+                <h3>Đổi mật khẩu / ví</h3>
+                <p>Đổi mật khẩu tại <strong>Hồ sơ</strong>; quản lý ví tại mục <strong>Nạp tiền</strong>. Nếu cần hỗ trợ, chọn loại <strong>Tài khoản / Bảo mật</strong>.</p>
+            </article>
+        </div>
+    </div>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="support-form-card">
+            <h2 class="h5 text-white mb-3">Gửi yêu cầu hỗ trợ</h2>
+
+            @if (!authenticated)
+            {
+                <div class="alert alert-info small">
+                    Bạn cần <a asp-controller="Auth" asp-action="Login" asp-route-returnUrl="/Support" class="alert-link">đăng nhập</a>
+                    để gửi ticket và theo dõi phản hồi.
+                </div>
+            }
+
+            <form asp-controller="Support" asp-action="Index" method="post" enctype="multipart/form-data" class="row g-3">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                <div class="col-md-6">
+                    <label asp-for="Category" class="form-label"></label>
+                    <select asp-for="Category" class="form-select">
+                        @foreach (var option in SupportTicketDisplay.Categories)
+                        {
+                            <option value="@option.Value">@option.Label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Category" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="OrderCode" class="form-label"></label>
+                    <input asp-for="OrderCode" class="form-control" list="supportOrderCodes" placeholder="FS..." autocomplete="off" />
+                    <datalist id="supportOrderCodes">
+                        @foreach (var code in Model.MyOrderCodes)
+                        {
+                            <option value="@code"></option>
+                        }
+                    </datalist>
+                    <span asp-validation-for="OrderCode" class="text-danger small"></span>
+                    <div class="form-text">Chọn từ đơn của bạn hoặc nhập tay mã đơn liên quan.</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" placeholder="you@example.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Attachment" class="form-label"></label>
+                    <input asp-for="Attachment" type="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                    <span asp-validation-for="Attachment" class="text-danger small"></span>
+                    <div class="form-text">JPG / PNG / WebP, tối đa 5MB.</div>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Subject" class="form-label"></label>
+                    <input asp-for="Subject" class="form-control" placeholder="Chủ đề yêu cầu" />
+                    <span asp-validation-for="Subject" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Message" class="form-label"></label>
+                    <textarea asp-for="Message" rows="6" class="form-control"
+                              placeholder="Mô tả chi tiết vấn đề của bạn (tối thiểu 20 ký tự)..."></textarea>
+                    <span asp-validation-for="Message" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-steam" disabled="@(authenticated ? null : "disabled")">
+                        <i class="bi bi-send"></i> Gửi yêu cầu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="support-faq">
+            <h2 class="h5 text-white mb-3">Câu hỏi thường gặp</h2>
+
+            <details>
+                <summary>Đơn đã thanh toán nhưng chưa thấy game?</summary>
+                <p>Kiểm tra <strong>Thư viện</strong> và chắc chắn bạn đang đăng nhập đúng tài khoản. Nếu đơn đã <strong>Completed</strong> mà vẫn thiếu game, gửi ticket loại <strong>Thanh toán</strong> kèm mã đơn.</p>
+            </details>
+
+            <details>
+                <summary>Game Key dùng ở đâu?</summary>
+                <p>Mở Hóa đơn của đơn Completed để lấy key, sau đó kích hoạt trên nền tảng tương ứng. Nếu key bị lỗi, gửi ticket loại <strong>Lỗi game / Cấu hình</strong>.</p>
+            </details>
+
+            <details>
+                <summary>Muốn hoàn tiền thì cần gì?</summary>
+                <p>Chọn loại <strong>Yêu cầu hoàn tiền</strong>, nhập mã đơn và lý do. Chính sách hỗ trợ trong 14 ngày; ưu tiên các đơn có thời gian chơi dưới 2 giờ.</p>
+            </details>
+
+            <details>
+                <summary>Bao lâu thì được phản hồi?</summary>
+                <p>Đội ngũ hỗ trợ phản hồi trong vòng 24 giờ làm việc. Bạn sẽ nhận thông báo qua quả chuông khi có cập nhật.</p>
+            </details>
+        </div>
+    </div>
+</div>
+
+@if (authenticated && Model.MyTickets.Count > 0)
+{
+    <section class="mt-5">
+        <h2 class="h5 text-white mb-3">
+            <i class="bi bi-clock-history"></i> Lịch sử yêu cầu
+        </h2>
+
+        <div class="support-history-table">
+            <div class="table-responsive">
+                <table class="table admin-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Mã</th>
+                            <th>Chủ đề</th>
+                            <th>Phân loại</th>
+                            <th>Ưu tiên</th>
+                            <th>Trạng thái</th>
+                            <th>Cập nhật</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ticket in Model.MyTickets)
+                        {
+                            <tr>
+                                <td><code>#@ticket.Id</code></td>
+                                <td>
+                                    <div class="fw-semibold">@ticket.Subject</div>
+                                    @if (!string.IsNullOrWhiteSpace(ticket.OrderCode))
+                                    {
+                                        <div class="small text-muted">Đơn: @ticket.OrderCode</div>
+                                    }
+                                </td>
+                                <td class="small">@SupportTicketDisplay.CategoryLabel(ticket.Category)</td>
+                                <td><span class="badge @SupportTicketDisplay.PriorityBadgeClass(ticket.Priority)">@SupportTicketDisplay.PriorityLabel(ticket.Priority)</span></td>
+                                <td><span class="badge @SupportTicketDisplay.StatusBadgeClass(ticket.Status)">@SupportTicketDisplay.StatusLabel(ticket.Status)</span></td>
+                                <td class="small">@((ticket.UpdatedAt ?? ticket.CreatedAt).ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</td>
+                                <td class="text-end">
+                                    <a asp-controller="Support" asp-action="Details" asp-route-id="@ticket.Id" class="btn btn-steam-outline btn-sm">
+                                        Xem / Trả lời
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+}

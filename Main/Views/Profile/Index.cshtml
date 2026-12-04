@@ -1,0 +1,103 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Profile.ProfileViewModel
+
+@{
+    ViewData["Title"] = "Thông tin cá nhân";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<section class="store-hero mb-4">
+    <h1 class="store-title h3 mb-2">Thông tin cá nhân</h1>
+    <p class="store-subtitle mb-0">Quản lý tài khoản Frosty Store của bạn.</p>
+</section>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="profile-card h-100">
+            <div class="text-center">
+                <i class="bi bi-person-circle profile-avatar"></i>
+                <h2 class="h5 mt-2 mb-1 text-white">@Model.Username</h2>
+                <p class="text-muted small mb-0">
+                    Thành viên từ @Model.JoinedAt.ToString("dd/MM/yyyy")
+                </p>
+            </div>
+
+            <dl class="profile-info mt-4 mb-0">
+                <div class="profile-info-row">
+                    <dt>Số dư ví</dt>
+                    <dd class="text-info fw-bold">@($"{Model.WalletBalance.ToString("N0", vi)} ₫")</dd>
+                </div>
+                <div class="profile-info-row">
+                    <dt>Tên đăng nhập</dt>
+                    <dd>@Model.Username</dd>
+                </div>
+                <div class="profile-info-row">
+                    <dt>Email</dt>
+                    <dd>@Model.Email</dd>
+                </div>
+                <div class="profile-info-row">
+                    <dt>Họ và tên</dt>
+                    <dd>@Model.FullName</dd>
+                </div>
+                <div class="profile-info-row">
+                    <dt>Quốc gia</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.Country) ? "Chưa cập nhật" : Model.Country)</dd>
+                </div>
+                <div class="profile-info-row">
+                    <dt>Ngày tham gia</dt>
+                    <dd>@Model.JoinedAt.ToString("dd/MM/yyyy HH:mm")</dd>
+                </div>
+            </dl>
+
+            <a class="btn btn-steam-outline w-100 mt-4"
+               asp-controller="Profile" asp-action="ChangePassword">
+                <i class="bi bi-key"></i> Đổi mật khẩu
+            </a>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="profile-card">
+            <h2 class="h5 text-white mb-3">
+                <i class="bi bi-pencil-square"></i> Chỉnh sửa thông tin
+            </h2>
+
+            <form asp-controller="Profile" asp-action="Index" method="post" class="row g-3">
+                <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                <div class="col-12">
+                    <label class="form-label">Tên đăng nhập</label>
+                    <input class="form-control" value="@Model.Username" disabled />
+                    <div class="form-text">Tên đăng nhập không thể thay đổi.</div>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="FullName" class="form-label"></label>
+                    <input asp-for="FullName" class="form-control" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Country" class="form-label"></label>
+                    <input asp-for="Country" class="form-control" placeholder="Ví dụ: Việt Nam" />
+                    <span asp-validation-for="Country" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                    <button type="submit" class="btn btn-steam">
+                        <i class="bi bi-save"></i> Lưu thay đổi
+                    </button>
+                    <a class="btn btn-steam-outline" asp-controller="Profile" asp-action="ChangePassword">
+                        <i class="bi bi-key"></i> Đổi mật khẩu
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,84 @@
+﻿@using Main.Data
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext Db
+@inject Main.Services.INotificationService NotifService
+@{
+    var userIdValue = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var currentUserId = int.TryParse(userIdValue, out var parsedUserId) ? parsedUserId : 0;
+    var cartCount = currentUserId > 0
+        ? await Db.CartItems.Where(c => c.UserId == currentUserId).SumAsync(c => c.Quantity)
+        : 0;
+    var unreadCount = currentUserId > 0
+        ? await NotifService.GetUnreadCountAsync(currentUserId)
+        : 0;
+    var recentNotifications = currentUserId > 0
+        ? await NotifService.GetMyRecentAsync(currentUserId, 5)
+        : new List<Main.Models.Entities.Notification>();
+}
+
+@functions {
+    string RelativeTime(DateTime createdAt)
+    {
+        var diff = DateTime.UtcNow - createdAt;
+
+        if (diff.TotalMinutes < 1) return "Vừa xong";
+        if (diff.TotalMinutes < 60) return $"{(int)diff.TotalMinutes} phút trước";
+        if (diff.TotalHours < 24) return $"{(int)diff.TotalHours} giờ trước";
+        if (diff.TotalDays < 30) return $"{(int)diff.TotalDays} ngày trước";
+
+        return createdAt.ToString("dd/MM/yyyy");
+    }
+}
+<!DOCTYPE html>
+<html lang="vi" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - FROSTY STORE</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/frosty.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Main.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <partial name="_FrostyHeader" />
+
+    <main role="main" class="flex-grow-1 py-4">
+        <div class="container">
+            @if (TempData["Success"] is string successMessage)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle"></i> @successMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string errorMessage)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle"></i> @errorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>&copy; 2026 FROSTY STORE &mdash; Cửa hàng game trực tuyến</span>
+            <span>
+                <a asp-controller="Home" asp-action="Privacy">Chính sách</a>
+            </span>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

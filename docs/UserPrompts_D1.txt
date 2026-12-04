@@ -1,0 +1,129 @@
+=== ĐỒ ÁN PIPE WEB - NHẬT KÝ YÊU CẦU (D1) ===
+
+[D1.1] Khởi tạo Code First - Cài đặt NuGet, tạo Entities và DbContext
+- Cài Microsoft.EntityFrameworkCore.SqlServer / Design / Tools (10.0.12)
+- Tạo thư mục Main/Data/ và Main/Models/Entities/
+- Tạo 8 entity: Role, User, Wallet, Game, Genre, Order, OrderItem, GameKey
+- Cấu hình navigation properties (1-n, n-n, 1-1)
+- Tạo ApplicationDbContext: DbSet + OnModelCreating (N-N Game-Genre, decimal(18,2), Wallet 1-1)
+- Thêm Connection String + đăng ký DbContext trong Program.cs
+- Yêu cầu: CHƯA chạy migration
+
+[D1.2] Chạy Migration tạo Database, Seeding dữ liệu mẫu và Auto-Log
+- Chạy: dotnet ef migrations add InitialCreate -p Main -o Data/Migrations
+- Chạy: dotnet ef database update -p Main
+- Seeding theo Phương án B: Main/Data/DbSeeder.cs gọi từ Program.cs
+- Hash mật khẩu "123456" bằng PasswordHasher<User> (Microsoft.AspNetCore.Identity)
+- Dữ liệu mẫu: 2 Role, 3 User, 3 Wallet, 3 Genre, 6 Game, 7 liên kết Game-Genre
+- "Auto-Log": ghi nhật ký làm việc ra 3 file text trong docs/ (KHÔNG phải Serilog/ILogger)
+
+[D1.3] Thiết kế Layout Dark Theme (Steam-like) và Placeholder Image
+- Tạo Main/libman.json (bootstrap 5.3.0, bootstrap-icons 1.11.0, jquery 3.7.0)
+- Cài bootstrap-icons vào wwwroot/lib/bootstrap-icons/
+- Tạo ảnh placeholder trong wwwroot/images/games/ (6 game + placeholder.jpg)
+- Viết lại Main/Views/Shared/_Layout.cshtml: navbar #171a21, body #1b2838, footer tối
+- Custom Main/wwwroot/css/site.css theo bảng màu Steam
+- HomeController.Index: inject ApplicationDbContext, lấy 6 game kèm Genres
+- Views/Home/Index.cshtml: grid card (ảnh, tên, thể loại, giá VNĐ)
+
+[D1.4] Xây dựng Xác thực (Cookie Authentication)
+- Tạo Main/Models/ViewModels/Auth/: LoginViewModel, RegisterViewModel (kèm Data Annotations)
+- Tạo Main/Controllers/AuthController.cs: Login (GET/POST), Register (GET/POST), Logout (POST), AccessDenied
+- Claims: NameIdentifier (UserId), Name (Username), Role (RoleName)
+- SignInAsync với AuthenticationProperties: IsPersistent = RememberMe, ExpiresUtc = 30 ngày
+- Đăng ký: kiểm tra trùng Username/Email, hash mật khẩu, tự tạo Wallet (0đ), gán Role "Player", đăng nhập luôn
+- Cấu hình AddAuthentication + AddCookie (LoginPath, LogoutPath, AccessDeniedPath, ExpireTimeSpan 30 ngày)
+- Chưa phân quyền Role chi tiết (để task sau)
+
+[D1.5] Trang Chi tiết Game và Giỏ hàng (sử dụng Session)
+- Cấu hình Session: AddSession, AddHttpContextAccessor, UseSession
+- Tạo ICartService + CartService (lưu Session dạng JSON) + class CartItem
+- HomeController.Detail(id): Include Genres, AsNoTracking, NotFound nếu không có hoặc IsDeleted
+- Views/Home/Detail.cshtml: 2 cột (ảnh lớn | thông tin), badge thể loại, giá (SalePrice gạch ngang giá gốc), form POST thêm giỏ
+- CartController: AddToCart (POST + TempData + returnUrl), Index (GET), Remove (POST)
+- Views/Cart/Index.cshtml: bảng, tổng tiền, nút thanh toán (link tĩnh), trạng thái giỏ trống
+- _Layout.cshtml: icon giỏ hàng kèm số lượng, hiển thị thông báo TempData
+
+[D1.6] Thanh toán (Checkout), sinh mã VietQR và gửi Email xác nhận
+- Cài QRCoder, SkiaSharp, SkiaSharp.NativeAssets.Linux.NoDependencies, MailKit
+- Main/Helpers/VietQrHelper.cs: GenerateQrCode(bankId, accountNo, accountName, amount, description) dùng PngByteQRCode
+- Main/Services/IEmailService.cs + EmailService.cs: MailKit SmtpClient gửi mail xác nhận, cấu hình Smtp trong appsettings.json
+- Main/Controllers/OrderController.cs: [Authorize] POST Checkout - tạo Order + OrderItem, lưu DB, xóa giỏ, sinh QR base64, gửi email fire-and-forget
+- Views/Order/CheckoutSuccess.cshtml: mã đơn, tổng tiền, ảnh QR (data URI), nút về trang chủ
+- Views/Cart/Index.cshtml: nút "Tiến hành thanh toán" đổi thành form POST tới /Order/Checkout
+
+[D1.7] Hoàn tất luồng thanh toán (trừ ví, gán GameKey, đổi Status, QR EMVCo)
+- Viết lại BuildPayload theo chuẩn EMVCo: TLV tag 00/01/38/53/54/58/62/63 + CRC16-CCITT
+- Gỡ 2 package SkiaSharp và SkiaSharp.NativeAssets.Linux.NoDependencies
+- Thêm action [HttpPost][Authorize] SimulatePayment(orderCode): kiểm tra Pending + số dư ví,
+  transaction trừ Balance, đổi Status = Completed, sinh GameKey (Sold) theo Quantity, gửi email
+- Cập nhật CheckoutSuccess: nút "Tôi đã chuyển khoản thành công" + hiển thị payload EMVCo
+- Test: player1 500k mua 200k (thành công), player2 200k mua 400k (báo số dư không đủ)
+
+[D1.8] Trang Thư viện (Library) - Hiển thị Game đã mua và Key đã nhận
+- Tạo Main/Models/ViewModels/Library/LibraryItemViewModel.cs + LibraryViewModel.cs
+- Tạo Main/Controllers/LibraryController.cs ([Authorize]): lấy GameKey theo Order.UserId + Status = Completed,
+  group theo GameId, join Games + Genres
+- Tạo Main/Views/Library/Index.cshtml: header "Thư viện của tôi (N game)", trạng thái rỗng,
+  grid 3 cột, modal Bootstrap hiển thị Key + nút Copy
+- OrderController.SimulatePayment: redirect về /Library/Index
+- _Layout.cshtml: thêm link "THƯ VIỆN" trước "TOP CHARTS" (chỉ khi đã đăng nhập)
+- Test: player1 mua game -> tự sang Library thấy game + Key; player2 -> thông báo chưa sở hữu game
+
+[D1.9] Ví điện tử - Nạp tiền qua VietQR và Lịch sử giao dịch
+- Entity TopUpRequest (Id, UserId, Amount, Status="Pending", Description, CreatedAt, CompletedAt)
+  + DbSet + cấu hình decimal(18,2), User -> TopUpRequest Cascade; migration AddTopUpRequest
+- ViewModel: WalletViewModel (Balance, History), TopUpQrViewModel (TopUpId, Amount, QrCodeBase64, Description)
+- WalletController [Authorize]: Index (ví + 20 giao dịch mới nhất), CreateTopUp (validate 10.000 - 50.000.000,
+  tạo Pending + sinh VietQR), SimulateTopUp (transaction cộng ví + Completed), Payment (xem lại QR Pending, 404 nếu không hợp lệ)
+- Views Wallet/Index (card số dư, form nạp + 3 nút nhanh, bảng lịch sử) và Wallet/TopUpQr (QR + nút xác nhận)
+- Navbar: link "VÍ" (bi-wallet2) giữa THƯ VIỆN và TOP CHARTS
+- CSS: .wallet-balance-card, .wallet-balance-amount, .topup-quick-btns, .transaction-table
+- Test: player2 nap 500k -> so du 700.000; validate 5000 -> bao loi toi thieu 10.000
+
+[D1.10] Trang Lịch sử Đơn hàng (Order History) cho Player
+- ViewModel: OrderHistoryItemViewModel + OrderHistoryItemDetail, OrderHistoryViewModel
+  (Orders, TotalSpent, TotalOrders)
+- OrderController: thêm [HttpGet] History() - query Orders của user, Include(OrderItems.Game),
+  OrderByDescending CreatedAt, TotalSpent chỉ tính đơn Completed
+- View Order/History.cshtml: header, 3 the KPI (tong don / tong chi tieu / don hoan tat),
+  bang .transaction-table, badge Completed/Pending/Cancelled, modal "Xem chi tiet",
+  trang thai rong
+- Navbar: link "DON HANG" (bi-receipt) sau VI
+- CSS: .order-kpi, .order-kpi-label, .order-kpi-value
+- Test: player1 chua co don -> thong bao rong; mua 200k + thanh toan -> 1 don Completed, KPI 1 don / 200k;
+  modal dung ten game; them 1 don Pending -> KPI 2 don nhung chi tieu van 200k
+
+[D1.11] Admin Dashboard - Phan quyen Admin + Bieu do doanh thu Chart.js
+- Tai Chart.js 4.6.1 (UMD) ve wwwroot/lib/chartjs/chart.umd.min.js
+- Tao Area Admin: DashboardController [Area("Admin")][Authorize(Roles="Admin")] voi Index (3 KPI)
+  va GetRevenueData(type=day|month|year) tra JSON { labels, data }
+- DashboardViewModel (TotalRevenue, TotalOrders, TotalUsers, RevenueChartData JSON) + RevenueChartData
+- Dang ky route Area trong Program.cs truoc route default
+- _ViewImports.cshtml, _ViewStart.cshtml, _AdminLayout (sidebar + header + logout), view Dashboard
+  (3 the KPI, line chart Chart.js, nut Ngay/Thang/Nam goi AJAX)
+- Navbar chinh: link ADMIN (bi-shield-lock) chi hien voi Role Admin
+- CSS: .admin-sidebar, .admin-content, .admin-kpi-card, .admin-chart-container, ...
+- Test: admin thay KPI + chart; player1 bi redirect AccessDenied; anon redirect Login;
+  API day/month/year tra dung so diem va tong doanh thu
+
+[D1.12] Admin CRUD - Quan ly Game & Quan ly Don hang
+- Tai DataTables 2.3.4 (JS + CSS) ve wwwroot/lib/datatables/
+- GameEditViewModel (Id, Title, Price, SalePrice, Description, Status, CoverImagePath + validation)
+- Admin/GameController [Area("Admin")][Authorize(Roles="Admin")]:
+  Index (AsNoTracking + Include Genres), ToggleDelete(id) dao IsDeleted, Edit GET/POST
+- Admin/OrderAdminController: Index (Include User, OrderItems) va UpdateStatus(id, status)
+  chi nhan Pending/Completed/Cancelled
+- View Game/Index (DataTables: Ma, Anh, Ten, Gia, The loai, Status, Hien thi, Sua/An-Hien),
+  Game/Edit (form Title, Price, SalePrice, Status, Description), OrderAdmin/Index
+  (DataTables: Ma don, Khach hang, Ngay, Tong tien, Trang thai, dropdown + nut Luu)
+- Sidebar Admin: link that /Admin/Game va /Admin/OrderAdmin + active theo controller
+- CSS: admin-table-card, admin-table, admin-thumb, admin-status-select, admin-form-card,
+  DataTables dark (search/length/paging)
+- Test: an game -> mat khoi Store, hien lai -> quay ve; sua gia 200k -> 250k -> Store doi
+  -> restore; don Pending -> Completed badge doi mau; status la -> bi tu choi;
+  player1 bi AccessDenied ca 2 trang; DataTables assets 200
+
+
+
+

@@ -1,0 +1,716 @@
+@model Main.Models.ViewModels.Admin.GameCreateViewModel
+
+@{
+    ViewData["Title"] = "Thêm game mới (Steam Studio)";
+}
+
+<style>
+    .steam-creator {
+        background: linear-gradient(180deg, #1b2838 0%, #141d29 100%);
+        border: 1px solid rgba(102, 192, 244, 0.2);
+        border-radius: 6px;
+        color: #c6d4df;
+        padding: 1.5rem;
+    }
+    .steam-creator-input {
+        background: rgba(15, 25, 34, 0.75);
+        border: 1px solid rgba(102, 192, 244, 0.22);
+        color: #f4f4f9;
+        border-radius: 3px;
+        padding: 0.45rem 0.65rem;
+        font-size: 0.85rem;
+        width: 100%;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .steam-creator-input:focus {
+        outline: none;
+        border-color: #66c0f4;
+        background: #0f1922;
+    }
+    .steam-title-input {
+        background: transparent;
+        border: 1px dashed rgba(102, 192, 244, 0.35);
+        color: #ffffff;
+        font-size: 1.75rem;
+        font-weight: 800;
+        padding: 0.25rem 0.6rem;
+        border-radius: 4px;
+        width: 100%;
+    }
+    .steam-title-input:focus {
+        outline: none;
+        border-style: solid;
+        border-color: #66c0f4;
+        background: rgba(15, 25, 34, 0.65);
+    }
+    .steam-stage {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: #000000;
+        border: 1px solid rgba(102, 192, 244, 0.2);
+        border-radius: 4px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .steam-strip {
+        display: flex;
+        gap: 0.45rem;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(102, 192, 244, 0.35) transparent;
+    }
+    .steam-strip::-webkit-scrollbar { height: 6px; }
+    .steam-strip::-webkit-scrollbar-thumb { background: rgba(102, 192, 244, 0.35); border-radius: 3px; }
+    .steam-strip::-webkit-scrollbar-track { background: transparent; }
+
+    .steam-thumb-item {
+        position: relative;
+        flex: 0 0 104px;
+        height: 58px;
+        border-radius: 3px;
+        overflow: hidden;
+        border: 2px solid transparent;
+        cursor: pointer;
+        background: #0f1922;
+    }
+    .steam-thumb-item.is-active { border-color: #66c0f4; }
+    .steam-thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+    .steam-thumb-remove {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 18px;
+        height: 18px;
+        border-radius: 2px;
+        background: rgba(0, 0, 0, 0.78);
+        color: #fff;
+        font-size: 11px;
+        line-height: 18px;
+        text-align: center;
+        border: 0;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+    .steam-thumb-item:hover .steam-thumb-remove { opacity: 1; }
+
+    .steam-plus-tile {
+        flex: 0 0 104px;
+        height: 58px;
+        border: 1.5px dashed rgba(102, 192, 244, 0.55);
+        border-radius: 3px;
+        background: rgba(102, 192, 244, 0.08);
+        color: #66c0f4;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .steam-plus-tile:hover {
+        background: rgba(102, 192, 244, 0.18);
+        border-color: #66c0f4;
+        color: #fff;
+    }
+
+    .steam-cover-slot {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 460 / 215;
+        border: 1.5px dashed rgba(102, 192, 244, 0.5);
+        border-radius: 4px;
+        background: rgba(15, 25, 34, 0.75);
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .steam-cover-slot:hover {
+        border-color: #66c0f4;
+        background: rgba(102, 192, 244, 0.1);
+    }
+    .steam-cover-slot img { width: 100%; height: 100%; object-fit: cover; }
+
+    .steam-tag-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: #22394b;
+        color: #67c1f5;
+        border-radius: 3px;
+        font-size: 0.72rem;
+        padding: 2px 8px;
+    }
+    .steam-tag-plus {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 22px;
+        background: #22394b;
+        color: #67c1f5;
+        border: 1px solid rgba(102, 192, 244, 0.3);
+        border-radius: 3px;
+        font-weight: 700;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+    .steam-tag-plus:hover { background: #66c0f4; color: #171d25; }
+
+    .steam-about-editor {
+        min-height: 200px;
+        background: rgba(15, 25, 34, 0.7);
+        border: 1px solid rgba(102, 192, 244, 0.2);
+        border-radius: 0 0 4px 4px;
+        padding: 1rem;
+        color: #c6d4df;
+        font-size: 0.9rem;
+        line-height: 1.65;
+        outline: none;
+    }
+    .steam-about-editor:focus { border-color: #66c0f4; }
+    .steam-about-editor img { max-width: 100%; border-radius: 4px; margin: 0.75rem 0; }
+
+    .steam-scroll-list {
+        max-height: 260px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(102, 192, 244, 0.35) transparent;
+    }
+    .steam-scroll-list::-webkit-scrollbar { width: 6px; }
+    .steam-scroll-list::-webkit-scrollbar-thumb { background: rgba(102, 192, 244, 0.35); border-radius: 3px; }
+</style>
+
+<div class="steam-creator shadow-lg">
+    <form id="gameCreateForm" asp-area="Admin" asp-controller="Game" asp-action="Create" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+
+        <!-- Hidden serialized Steam fields -->
+        <input type="hidden" asp-for="CoverImageUrl" id="coverImageUrlInput" />
+        <input type="hidden" asp-for="TrailerUrl" id="trailerUrlInput" />
+        <input type="hidden" asp-for="ScreenshotsJson" id="screenshotsJsonInput" />
+        <input type="hidden" asp-for="CapsuleTagsJson" id="capsuleTagsJsonInput" />
+        <input type="hidden" asp-for="SystemRequirementsJson" id="sysReqJsonInput" />
+        <input type="hidden" asp-for="AboutThisGameHtml" id="aboutHtmlInput" />
+
+        <!-- Hidden DB Genre checkboxes synced from Tags modal -->
+        <div id="hiddenGenreCheckboxes" class="d-none">
+            @foreach (var genre in Model.AllGenres)
+            {
+                <input type="checkbox" name="SelectedGenreIds" value="@genre.Id"
+                       data-genre-name="@genre.Name"
+                       @(Model.SelectedGenreIds.Contains(genre.Id) ? "checked" : null) />
+            }
+        </div>
+
+        <!-- Breadcrumb & Title -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div class="flex-grow-1">
+                <div class="small text-secondary mb-1">All Games › New Release › Studio Editor</div>
+                <input asp-for="Title" class="steam-title-input" placeholder="Nhập tên game (ví dụ: Dressmaker)..." />
+                <span asp-validation-for="Title" class="text-danger small"></span>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                <select asp-for="Status" class="steam-creator-input" style="width:auto;">
+                    <option value="Approved">Approved (Hiển thị)</option>
+                    <option value="Draft">Draft (Nháp)</option>
+                </select>
+                <button type="submit" class="btn btn-success fw-bold px-4">
+                    <i class="bi bi-check-circle me-1"></i> Lưu Game
+                </button>
+                <a class="btn btn-outline-light" asp-area="Admin" asp-controller="Game" asp-action="Index">Hủy</a>
+            </div>
+        </div>
+
+        <!-- 1. Showcase: Media Stage (Left) + Cover & Info (Right) -->
+        <div class="row g-3">
+            <div class="col-lg-8">
+                <div id="creatorMediaStage" class="steam-stage">
+                    <div class="text-center text-secondary p-4">
+                        <i class="bi bi-collection-play fs-1 text-info d-block mb-2"></i>
+                        <div class="small">Chưa có video hoặc ảnh. Nhấn dấu <strong>+</strong> bên dưới để thêm.</div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Thumbnail Strip: starts with ONLY ONE '+' tile -->
+                <div id="creatorThumbStrip" class="steam-strip mt-2">
+                    <button type="button" id="addMediaBtn" class="steam-plus-tile" title="Thêm ảnh hoặc video">+</button>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="p-3 rounded" style="background: rgba(15, 25, 34, 0.72); border: 1px solid rgba(102,192,244,0.16);">
+                    <!-- Cover Image (+) Slot -->
+                    <input asp-for="CoverImage" type="file" accept="image/*" id="coverFilePicker" class="d-none" />
+                    <div id="coverSlot" class="steam-cover-slot mb-3" title="Nhấn để chọn ảnh bìa">
+                        <div id="coverPlaceholder" class="text-center">
+                            <span class="fs-2 fw-bold text-info d-block">+</span>
+                            <span class="small text-info">Thêm ảnh bìa</span>
+                        </div>
+                        <img id="coverPreviewImg" alt="Ảnh bìa" class="d-none" />
+                    </div>
+
+                    <!-- Short Description -->
+                    <textarea asp-for="Description" rows="3" class="steam-creator-input mb-3"
+                              placeholder="Mô tả ngắn gọn về game (hiển thị ngay dưới ảnh bìa)..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+
+                    <!-- Release Date / Developer / Publisher -->
+                    <div class="row g-2 small mb-3">
+                        <div class="col-5 text-secondary d-flex align-items-center">RELEASE DATE:</div>
+                        <div class="col-7">
+                            <input asp-for="ReleaseDate" class="steam-creator-input py-1" placeholder="VD: 21 Sep, 2026" />
+                        </div>
+                        <div class="col-5 text-secondary d-flex align-items-center">DEVELOPER:</div>
+                        <div class="col-7">
+                            <input asp-for="Developer" class="steam-creator-input py-1" placeholder="Tên studio phát triển" />
+                        </div>
+                        <div class="col-5 text-secondary d-flex align-items-center">PUBLISHER:</div>
+                        <div class="col-7">
+                            <input asp-for="PublisherName" class="steam-creator-input py-1" placeholder="Nhà phát hành" />
+                        </div>
+                    </div>
+
+                    <!-- Popular user-defined tags: default only '+' -->
+                    <div class="border-top border-secondary border-opacity-25 pt-2">
+                        <div class="small text-secondary mb-2" style="font-size: 0.72rem;">Popular user-defined tags for this product:</div>
+                        <div id="appliedTagsContainer" class="d-flex flex-wrap gap-1 align-items-center">
+                            <button type="button" id="openTagsModalBtn" class="steam-tag-plus" title="Thêm thể loại / tag">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Price Buy Box -->
+        <div class="mt-4 p-3 rounded d-flex flex-wrap align-items-center justify-content-between gap-3"
+             style="background: linear-gradient(135deg, rgba(33,46,61,0.95), rgba(42,71,94,0.95)); border: 1px solid rgba(102,192,244,0.2);">
+            <div>
+                <h5 class="mb-0 text-white fw-bold">Cấu hình giá bán</h5>
+                <small class="text-secondary">Nhập giá gốc và giá khuyến mãi (nếu có)</small>
+            </div>
+            <div class="d-flex flex-wrap gap-3 align-items-end">
+                <div>
+                    <label asp-for="Price" class="form-label small mb-1 text-info"></label>
+                    <input asp-for="Price" asp-format="{0:0.##}" type="number" min="0" step="1000" class="steam-creator-input" style="width: 160px;" />
+                    <span asp-validation-for="Price" class="text-danger small d-block"></span>
+                </div>
+                <div>
+                    <label asp-for="SalePrice" class="form-label small mb-1 text-success"></label>
+                    <input asp-for="SalePrice" asp-format="{0:0.##}" type="number" min="0" step="1000" class="steam-creator-input" style="width: 160px;" placeholder="Để trống nếu ko sale" />
+                    <span asp-validation-for="SalePrice" class="text-danger small d-block"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. About This Game (Rich Text + Images) -->
+        <div class="mt-4">
+            <h6 class="text-uppercase fw-bold text-white border-bottom border-secondary border-opacity-25 pb-2 mb-2">
+                About This Game (Mô tả chi tiết &amp; Hình ảnh)
+            </h6>
+            <div class="d-flex flex-wrap gap-1 p-2 rounded-top" style="background: #16202d; border: 1px solid rgba(102,192,244,0.2); border-bottom: 0;">
+                <button type="button" class="btn btn-sm btn-outline-info" data-cmd="bold"><b>B</b></button>
+                <button type="button" class="btn btn-sm btn-outline-info" data-cmd="italic"><i>I</i></button>
+                <button type="button" class="btn btn-sm btn-outline-info" data-cmd="formatBlock" data-val="H4">Tiêu đề</button>
+                <button type="button" class="btn btn-sm btn-outline-info" data-cmd="insertUnorderedList"><i class="bi bi-list-ul"></i> Danh sách</button>
+                <button type="button" id="insertAboutImgBtn" class="btn btn-sm btn-info text-dark fw-bold ms-auto">
+                    <i class="bi bi-image me-1"></i> Chèn ảnh vào mô tả
+                </button>
+                <input type="file" id="aboutImgPicker" accept="image/*" class="d-none" />
+            </div>
+            <div id="aboutEditor" class="steam-about-editor" contenteditable="true">
+                <p>Nhập nội dung giới thiệu chi tiết về cốt truyện, gameplay và các tính năng nổi bật tại đây...</p>
+            </div>
+        </div>
+
+        <!-- 4. System Requirements (Minimum & Recommended + Checkboxes) -->
+        <div class="mt-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3">
+                <h6 class="text-uppercase fw-bold text-white mb-0">System Requirements (Cấu hình)</h6>
+                <div class="d-flex flex-wrap gap-3 small">
+                    <span class="text-secondary">Hiển thị:</span>
+                    @foreach (var field in new[] {
+                        new { Key = "OS", Label = "OS", Checked = true },
+                        new { Key = "Processor", Label = "Processor", Checked = true },
+                        new { Key = "Memory", Label = "Memory", Checked = true },
+                        new { Key = "Graphics", Label = "Graphics", Checked = true },
+                        new { Key = "DirectX", Label = "DirectX", Checked = true },
+                        new { Key = "Storage", Label = "Storage", Checked = true },
+                        new { Key = "AdditionalNotes", Label = "Additional Notes", Checked = false }
+                    })
+                    {
+                        <label class="form-check-label d-inline-flex align-items-center gap-1 cursor-pointer">
+                            <input type="checkbox" class="form-check-input req-toggle" data-req-field="@field.Key" @(field.Checked ? "checked" : null) />
+                            <span>@field.Label</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded" style="background: rgba(15,25,34,0.72); border: 1px solid rgba(102,192,244,0.16);">
+                        <div class="small fw-bold text-info mb-2">MINIMUM</div>
+                        <div class="space-y-2">
+                            <div class="mb-2" data-req-row="OS"><label class="small text-secondary">OS</label><input class="steam-creator-input py-1" data-req="Minimum.OS" placeholder="Windows 10 64-bit" /></div>
+                            <div class="mb-2" data-req-row="Processor"><label class="small text-secondary">Processor</label><input class="steam-creator-input py-1" data-req="Minimum.Processor" placeholder="Intel Core i5 / AMD Ryzen 3" /></div>
+                            <div class="mb-2" data-req-row="Memory"><label class="small text-secondary">Memory</label><input class="steam-creator-input py-1" data-req="Minimum.Memory" placeholder="8 GB RAM" /></div>
+                            <div class="mb-2" data-req-row="Graphics"><label class="small text-secondary">Graphics</label><input class="steam-creator-input py-1" data-req="Minimum.Graphics" placeholder="GTX 1060 / RX 580" /></div>
+                            <div class="mb-2" data-req-row="DirectX"><label class="small text-secondary">DirectX</label><input class="steam-creator-input py-1" data-req="Minimum.DirectX" placeholder="Version 11" /></div>
+                            <div class="mb-2" data-req-row="Storage"><label class="small text-secondary">Storage</label><input class="steam-creator-input py-1" data-req="Minimum.Storage" placeholder="20 GB available space" /></div>
+                            <div class="mb-2 d-none" data-req-row="AdditionalNotes"><label class="small text-secondary">Additional Notes</label><input class="steam-creator-input py-1" data-req="Minimum.AdditionalNotes" placeholder="SSD recommended" /></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded" style="background: rgba(15,25,34,0.72); border: 1px solid rgba(102,192,244,0.16);">
+                        <div class="small fw-bold text-info mb-2">RECOMMENDED</div>
+                        <div class="space-y-2">
+                            <div class="mb-2" data-req-row="OS"><label class="small text-secondary">OS</label><input class="steam-creator-input py-1" data-req="Recommended.OS" placeholder="Windows 11 64-bit" /></div>
+                            <div class="mb-2" data-req-row="Processor"><label class="small text-secondary">Processor</label><input class="steam-creator-input py-1" data-req="Recommended.Processor" placeholder="Intel Core i7 / AMD Ryzen 5" /></div>
+                            <div class="mb-2" data-req-row="Memory"><label class="small text-secondary">Memory</label><input class="steam-creator-input py-1" data-req="Recommended.Memory" placeholder="16 GB RAM" /></div>
+                            <div class="mb-2" data-req-row="Graphics"><label class="small text-secondary">Graphics</label><input class="steam-creator-input py-1" data-req="Recommended.Graphics" placeholder="RTX 2060 / RX 6600" /></div>
+                            <div class="mb-2" data-req-row="DirectX"><label class="small text-secondary">DirectX</label><input class="steam-creator-input py-1" data-req="Recommended.DirectX" placeholder="Version 12" /></div>
+                            <div class="mb-2" data-req-row="Storage"><label class="small text-secondary">Storage</label><input class="steam-creator-input py-1" data-req="Recommended.Storage" placeholder="20 GB available space" /></div>
+                            <div class="mb-2 d-none" data-req-row="AdditionalNotes"><label class="small text-secondary">Additional Notes</label><input class="steam-creator-input py-1" data-req="Recommended.AdditionalNotes" placeholder="VRAM 8GB or above" /></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Modal 1: Add Image / Video -->
+<div class="modal fade" id="addMediaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-light border border-info border-opacity-25">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h6 class="modal-title fw-bold">Thêm Ảnh hoặc Video</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small text-info fw-bold">1. Tải ảnh lên (hỗ trợ chọn nhiều ảnh)</label>
+                    <input type="file" id="mediaUploadInput" accept="image/*" multiple class="form-control form-control-sm bg-dark text-light border-secondary" />
+                </div>
+                <hr class="border-secondary border-opacity-25" />
+                <div>
+                    <label class="form-label small text-info fw-bold">2. Hoặc thêm Video (Link YouTube / MP4)</label>
+                    <div class="input-group input-group-sm">
+                        <input type="url" id="videoUrlInput" class="form-control bg-dark text-light border-secondary" placeholder="https://www.youtube.com/watch?v=..." />
+                        <button type="button" id="addVideoConfirmBtn" class="btn btn-info text-dark fw-bold">Thêm Video</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal 2: Steam Tags Picker -->
+<div class="modal fade" id="tagsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content text-light" style="background: #232830; border: 1px solid rgba(102,192,244,0.25);">
+            <div class="modal-header border-secondary border-opacity-25">
+                <h6 class="modal-title fw-bold">View and edit tags for this product</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="small text-secondary mb-2">Thể loại / Tag có sẵn:</div>
+                        <div id="availableTagsList" class="steam-scroll-list space-y-1 pe-1"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-secondary mb-2">Tags đã gắn cho game này:</div>
+                        <div id="modalAppliedTags" class="d-flex flex-wrap gap-1 mb-3 min-h-[36px] p-2 rounded" style="background: #171b22;"></div>
+                        <label class="small text-secondary mb-1">Thêm tag mới:</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="customTagInput" class="form-control bg-dark text-light border-secondary" placeholder="Nhập tên tag..." />
+                            <button type="button" id="addCustomTagBtn" class="btn btn-info text-dark fw-bold">Add</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const uploadUrl = '@Url.Action("UploadMedia", "Game", new { area = "Admin" })';
+
+            async function uploadImageFile(file) {
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('__RequestVerificationToken', token);
+                const res = await fetch(uploadUrl, { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Upload thất bại');
+                return data.url;
+            }
+
+            // 1. Cover Image (+) Slot
+            const coverSlot = document.getElementById('coverSlot');
+            const coverFilePicker = document.getElementById('coverFilePicker');
+            const coverPreviewImg = document.getElementById('coverPreviewImg');
+            const coverPlaceholder = document.getElementById('coverPlaceholder');
+            const coverImageUrlInput = document.getElementById('coverImageUrlInput');
+
+            coverSlot.addEventListener('click', () => coverFilePicker.click());
+            coverFilePicker.addEventListener('change', async () => {
+                const file = coverFilePicker.files?.[0];
+                if (!file) return;
+                try {
+                    const url = await uploadImageFile(file);
+                    coverImageUrlInput.value = url;
+                    coverPreviewImg.src = url;
+                    coverPreviewImg.classList.remove('d-none');
+                    coverPlaceholder.classList.add('d-none');
+                } catch (err) {
+                    alert(err.message);
+                }
+            });
+
+            // 2. Media Stage + Dynamic (+) Thumbnail Strip
+            const mediaItems = []; // { type: 'video'|'image', url: string, thumb: string }
+            const stage = document.getElementById('creatorMediaStage');
+            const strip = document.getElementById('creatorThumbStrip');
+            const addMediaBtn = document.getElementById('addMediaBtn');
+            const addMediaModal = new bootstrap.Modal(document.getElementById('addMediaModal'));
+
+            function normalizeVideoUrl(raw) {
+                try {
+                    const u = new URL(raw);
+                    if (u.hostname.includes('youtube.com') && u.searchParams.get('v')) {
+                        return 'https://www.youtube.com/embed/' + u.searchParams.get('v');
+                    }
+                    if (u.hostname.includes('youtu.be')) {
+                        return 'https://www.youtube.com/embed/' + u.pathname.replace('/', '');
+                    }
+                } catch { }
+                return raw;
+            }
+
+            function renderStage(item) {
+                if (!item) {
+                    stage.innerHTML = `<div class="text-center text-secondary p-4"><i class="bi bi-collection-play fs-1 text-info d-block mb-2"></i><div class="small">Chưa có video hoặc ảnh. Nhấn dấu <strong>+</strong> bên dưới để thêm.</div></div>`;
+                    return;
+                }
+                if (item.type === 'video') {
+                    if (item.url.includes('youtube.com/embed/')) {
+                        stage.innerHTML = `<iframe class="w-100 h-100" src="${item.url}?rel=0" allowfullscreen></iframe>`;
+                    } else {
+                        stage.innerHTML = `<video class="w-100 h-100" src="${item.url}" controls></video>`;
+                    }
+                } else {
+                    stage.innerHTML = `<img src="${item.url}" class="w-100 h-100 object-fit-cover" alt="Preview" />`;
+                }
+            }
+
+            function renderStrip(activeIdx = 0) {
+                strip.querySelectorAll('.steam-thumb-item').forEach(el => el.remove());
+                mediaItems.forEach((item, idx) => {
+                    const div = document.createElement('div');
+                    div.className = 'steam-thumb-item' + (idx === activeIdx ? ' is-active' : '');
+                    div.innerHTML = item.type === 'video'
+                        ? `<div class="w-100 h-100 d-flex align-items-center justify-content-center bg-black text-info"><i class="bi bi-play-circle-fill fs-3"></i></div>`
+                        : `<img src="${item.url}" alt="Thumb" />`;
+                    const rm = document.createElement('button');
+                    rm.type = 'button';
+                    rm.className = 'steam-thumb-remove';
+                    rm.textContent = '×';
+                    rm.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        mediaItems.splice(idx, 1);
+                        renderStrip(0);
+                        renderStage(mediaItems[0]);
+                    });
+                    div.appendChild(rm);
+                    div.addEventListener('click', () => {
+                        strip.querySelectorAll('.steam-thumb-item').forEach(t => t.classList.remove('is-active'));
+                        div.classList.add('is-active');
+                        renderStage(item);
+                    });
+                    strip.insertBefore(div, addMediaBtn);
+                });
+            }
+
+            addMediaBtn.addEventListener('click', () => addMediaModal.show());
+
+            document.getElementById('mediaUploadInput').addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []);
+                for (const file of files) {
+                    try {
+                        const url = await uploadImageFile(file);
+                        mediaItems.push({ type: 'image', url });
+                    } catch (err) {
+                        alert(err.message);
+                    }
+                }
+                e.target.value = '';
+                if (mediaItems.length > 0) {
+                    const idx = mediaItems.length - 1;
+                    renderStrip(idx);
+                    renderStage(mediaItems[idx]);
+                }
+                addMediaModal.hide();
+            });
+
+            document.getElementById('addVideoConfirmBtn').addEventListener('click', () => {
+                const raw = document.getElementById('videoUrlInput').value.trim();
+                if (!raw) return;
+                const url = normalizeVideoUrl(raw);
+                mediaItems.unshift({ type: 'video', url });
+                document.getElementById('videoUrlInput').value = '';
+                renderStrip(0);
+                renderStage(mediaItems[0]);
+                addMediaModal.hide();
+            });
+
+            // 3. Steam Tags Modal (+ only by default)
+            const dbGenreCheckboxes = Array.from(document.querySelectorAll('#hiddenGenreCheckboxes input[type="checkbox"]'));
+            const presetTags = [
+                ...dbGenreCheckboxes.map(c => c.dataset.genreName),
+                'Singleplayer', 'Multiplayer', 'Co-op', 'Story Rich', 'Open World', 'Cozy', 'Cute', '2D', '3D', 'Anime'
+            ].filter((v, i, a) => v && a.indexOf(v) === i);
+
+            const selectedTags = [];
+            const appliedTagsContainer = document.getElementById('appliedTagsContainer');
+            const openTagsModalBtn = document.getElementById('openTagsModalBtn');
+            const tagsModal = new bootstrap.Modal(document.getElementById('tagsModal'));
+
+            function renderTags() {
+                appliedTagsContainer.querySelectorAll('.steam-tag-chip').forEach(el => el.remove());
+                selectedTags.forEach(tag => {
+                    const chip = document.createElement('span');
+                    chip.className = 'steam-tag-chip';
+                    chip.innerHTML = `<span>${tag}</span>`;
+                    appliedTagsContainer.insertBefore(chip, openTagsModalBtn);
+                });
+
+                // Sync DB Genre checkboxes
+                dbGenreCheckboxes.forEach(cb => {
+                    cb.checked = selectedTags.some(t => t.toLowerCase() === (cb.dataset.genreName || '').toLowerCase());
+                });
+
+                // Sync Modal
+                const avail = document.getElementById('availableTagsList');
+                avail.innerHTML = '';
+                presetTags.forEach(tag => {
+                    const active = selectedTags.includes(tag);
+                    const row = document.createElement('div');
+                    row.className = 'd-flex align-items-center justify-content-between px-2 py-1 rounded mb-1';
+                    row.style.background = '#171b22';
+                    row.innerHTML = `<span class="small">${tag}</span>`;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'btn btn-sm py-0 px-2 ' + (active ? 'btn-secondary disabled' : 'btn-outline-info');
+                    btn.textContent = active ? '✓' : '+';
+                    btn.addEventListener('click', () => {
+                        if (!selectedTags.includes(tag)) {
+                            selectedTags.push(tag);
+                            renderTags();
+                        }
+                    });
+                    row.appendChild(btn);
+                    avail.appendChild(row);
+                });
+
+                const modalApplied = document.getElementById('modalAppliedTags');
+                modalApplied.innerHTML = selectedTags.length === 0
+                    ? '<span class="small text-secondary">Chưa có tag nào</span>'
+                    : '';
+                selectedTags.forEach((tag, idx) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'steam-tag-chip';
+                    chip.innerHTML = `<span>${tag}</span>`;
+                    const x = document.createElement('button');
+                    x.type = 'button';
+                    x.className = 'btn-close btn-close-white';
+                    x.style.fontSize = '0.55rem';
+                    x.addEventListener('click', () => {
+                        selectedTags.splice(idx, 1);
+                        renderTags();
+                    });
+                    chip.appendChild(x);
+                    modalApplied.appendChild(chip);
+                });
+            }
+
+            openTagsModalBtn.addEventListener('click', () => { renderTags(); tagsModal.show(); });
+            document.getElementById('addCustomTagBtn').addEventListener('click', () => {
+                const input = document.getElementById('customTagInput');
+                const val = input.value.trim();
+                if (val && !selectedTags.includes(val)) {
+                    selectedTags.push(val);
+                    input.value = '';
+                    renderTags();
+                }
+            });
+
+            // 4. Rich About This Game Editor + Image Insert
+            const aboutEditor = document.getElementById('aboutEditor');
+            document.querySelectorAll('[data-cmd]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.execCommand(btn.dataset.cmd, false, btn.dataset.val || null);
+                    aboutEditor.focus();
+                });
+            });
+            const aboutImgPicker = document.getElementById('aboutImgPicker');
+            document.getElementById('insertAboutImgBtn').addEventListener('click', () => aboutImgPicker.click());
+            aboutImgPicker.addEventListener('change', async () => {
+                const file = aboutImgPicker.files?.[0];
+                if (!file) return;
+                try {
+                    const url = await uploadImageFile(file);
+                    aboutEditor.focus();
+                    document.execCommand('insertHTML', false, `<p><img src="${url}" alt="Game screenshot" /></p>`);
+                } catch (err) {
+                    alert(err.message);
+                }
+                aboutImgPicker.value = '';
+            });
+
+            // 5. System Requirements Field Toggles
+            document.querySelectorAll('.req-toggle').forEach(cb => {
+                cb.addEventListener('change', () => {
+                    const field = cb.dataset.reqField;
+                    document.querySelectorAll(`[data-req-row="${field}"]`).forEach(row => {
+                        row.classList.toggle('d-none', !cb.checked);
+                    });
+                });
+            });
+
+            // 6. Serialize all Steam JSONs on Submit
+            document.getElementById('gameCreateForm').addEventListener('submit', () => {
+                const video = mediaItems.find(m => m.type === 'video');
+                document.getElementById('trailerUrlInput').value = video ? video.url : '';
+                const shots = mediaItems.filter(m => m.type === 'image').map(m => m.url);
+                document.getElementById('screenshotsJsonInput').value = JSON.stringify(shots);
+                document.getElementById('capsuleTagsJsonInput').value = JSON.stringify(selectedTags);
+                document.getElementById('aboutHtmlInput').value = aboutEditor.innerHTML.trim();
+
+                const enabledFields = new Set(
+                    Array.from(document.querySelectorAll('.req-toggle:checked')).map(c => c.dataset.reqField)
+                );
+                const sysReq = { Minimum: {}, Recommended: {} };
+                document.querySelectorAll('[data-req]').forEach(inp => {
+                    const [tier, field] = inp.dataset.req.split('.');
+                    if (enabledFields.has(field) && inp.value.trim()) {
+                        sysReq[tier][field] = inp.value.trim();
+                    }
+                });
+                document.getElementById('sysReqJsonInput').value = JSON.stringify(sysReq);
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,21 @@
+{
+  "name": "frosty-store-landing",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Frosty Christmas game storefront landing page",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@tailwindcss/vite": "^4.1.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^7.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

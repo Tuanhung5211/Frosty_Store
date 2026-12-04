@@ -1,0 +1,177 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Admin.RefundDashboardViewModel
+
+@{
+    ViewData["Title"] = "Thống kê & Duyệt Refund";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var fromVal = Model.FromDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var toVal = Model.ToDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+}
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-list-check"></i> Tổng yêu cầu Refund</div>
+            <div class="admin-kpi-value">@Model.TotalRequests</div>
+            <div class="text-muted small">Đã duyệt: <strong class="text-success">@Model.ApprovedCount</strong> · Từ chối: <strong class="text-danger">@Model.RejectedCount</strong></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-hourglass-split"></i> Chờ Admin duyệt</div>
+            <div class="admin-kpi-value text-warning">@Model.PendingCount</div>
+            <div class="text-muted small">Giá trị chờ: <strong>@($"{Model.PendingRefundAmount.ToString("N0", vi)} ₫")</strong></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-check2-circle"></i> Đã duyệt hoàn tiền</div>
+            <div class="admin-kpi-value text-success">@Model.ApprovedCount</div>
+            <div class="text-muted small">Đã trả vào ví người dùng</div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label"><i class="bi bi-cash-coin"></i> Tổng tiền đã hoàn</div>
+            <div class="admin-kpi-value text-info">@($"{Model.TotalRefundedAmount.ToString("N0", vi)} ₫")</div>
+            <div class="text-muted small">Chỉ tính các đơn đã được duyệt</div>
+        </div>
+    </div>
+</div>
+
+<!-- Bộ lọc -->
+<div class="admin-table-card p-3 mb-4">
+    <form method="get" asp-area="Admin" asp-controller="RefundAdmin" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-sm-6 col-md-3 col-lg-2">
+            <label for="status" class="form-label small text-muted mb-1">Trạng thái</label>
+            <select id="status" name="status" class="form-select form-select-sm">
+                <option value="all" selected="@(Model.StatusFilter == "all")">Tất cả</option>
+                <option value="pending" selected="@(Model.StatusFilter == "pending")">Chờ duyệt</option>
+                <option value="approved" selected="@(Model.StatusFilter == "approved")">Đã duyệt</option>
+                <option value="rejected" selected="@(Model.StatusFilter == "rejected")">Từ chối</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-3 col-lg-2">
+            <label for="fromDate" class="form-label small text-muted mb-1">Từ ngày</label>
+            <input type="date" id="fromDate" name="fromDate" value="@fromVal" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-md-3 col-lg-2">
+            <label for="toDate" class="form-label small text-muted mb-1">Đến ngày</label>
+            <input type="date" id="toDate" name="toDate" value="@toVal" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-6 col-md-3 col-lg-6 d-flex gap-2">
+            <button type="submit" class="btn btn-steam btn-sm">
+                <i class="bi bi-funnel"></i> Lọc dữ liệu
+            </button>
+            <a asp-area="Admin" asp-controller="RefundAdmin" asp-action="Index" class="btn btn-outline-secondary btn-sm">Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<!-- Bảng danh sách Refund -->
+<div class="admin-table-card p-3">
+    <div class="table-responsive">
+        <table id="refundTable" class="table admin-table align-middle mb-0 w-100">
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Sản phẩm</th>
+                    <th class="text-end">Số tiền</th>
+                    <th>Lý do</th>
+                    <th>Ngày gửi</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác duyệt</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    var isPending = item.TicketStatus is "Open" or "InProgress";
+                    var isApproved = item.TicketStatus == "Resolved";
+                    <tr>
+                        <td>
+                            <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Details" asp-route-id="@item.TicketId"
+                               class="fw-bold text-info text-decoration-none">#@item.TicketId</a>
+                        </td>
+                        <td>
+                            <span class="font-monospace fw-semibold">@item.OrderCode</span>
+                            <div class="small text-muted">@item.PaymentMethod · @item.OrderStatus</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@item.CustomerName</div>
+                            <small class="text-muted">@item.CustomerEmail</small>
+                        </td>
+                        <td class="small">@item.GamesSummary</td>
+                        <td class="text-end fw-bold text-info">@($"{item.OrderAmount.ToString("N0", vi)} ₫")</td>
+                        <td class="small" style="max-width: 220px;">
+                            <div class="text-truncate" title="@item.Reason">@item.Reason</div>
+                        </td>
+                        <td class="small text-muted">@item.RequestedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                            @if (isPending)
+                            {
+                                <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                            }
+                            else if (isApproved)
+                            {
+                                <span class="badge bg-success">Đã duyệt &amp; Hoàn tiền</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Từ chối</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            @if (isPending)
+                            {
+                                <div class="d-inline-flex gap-1">
+                                    <form method="post" asp-area="Admin" asp-controller="RefundAdmin" asp-action="Approve" asp-route-id="@item.TicketId"
+                                          onsubmit="return confirm('Xác nhận DUYỆT hoàn tiền cho đơn @item.OrderCode? Tiền sẽ được hoàn vào ví, key bị thu hồi và game bị gỡ khỏi Library.');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            <i class="bi bi-check-lg"></i> Duyệt
+                                        </button>
+                                    </form>
+                                    <form method="post" asp-area="Admin" asp-controller="RefundAdmin" asp-action="Reject" asp-route-id="@item.TicketId"
+                                          onsubmit="return confirm('Xác nhận TỪ CHỐI yêu cầu hoàn tiền #@item.TicketId?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                            <i class="bi bi-x-lg"></i> Từ chối
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                            else
+                            {
+                                <a asp-area="Admin" asp-controller="SupportAdmin" asp-action="Details" asp-route-id="@item.TicketId"
+                                   class="btn btn-steam-outline btn-sm">Chi tiết</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable) {
+            window.jQuery('#refundTable').DataTable({
+                pageLength: 15,
+                order: [[0, 'desc']],
+                language: {
+                    search: 'Tìm kiếm:',
+                    lengthMenu: 'Hiện _MENU_ dòng',
+                    info: 'Hiển thị _START_ - _END_ / _TOTAL_ yêu cầu',
+                    infoEmpty: 'Chưa có yêu cầu hoàn tiền nào',
+                    zeroRecords: 'Không tìm thấy yêu cầu phù hợp',
+                    paginate: { previous: 'Trước', next: 'Sau' }
+                }
+            });
+        }
+    </script>
+}

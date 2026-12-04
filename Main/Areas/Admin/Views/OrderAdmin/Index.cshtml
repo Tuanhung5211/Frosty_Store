@@ -1,0 +1,125 @@
+@using System.Globalization
+@model List<Main.Models.Entities.Order>
+
+@{
+    ViewData["Title"] = "Quản lý Đơn hàng";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<div class="admin-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="admin-chart-title h6 mb-0">
+        <i class="bi bi-receipt"></i> Danh sách đơn hàng (@Model.Count)
+    </h2>
+</div>
+
+<div class="admin-table-card">
+    <div class="table-responsive">
+        <table id="ordersTable" class="table admin-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>Ngày tạo</th>
+                    <th class="text-center">Số game</th>
+                    <th class="text-end">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Model)
+                {
+                    var badgeClass = order.Status switch
+                    {
+                        "Completed" => "bg-success",
+                        "PendingPayment" => "bg-info text-dark",
+                        "Pending" => "bg-warning text-dark",
+                        "Cancelled" => "bg-danger",
+                        _ => "bg-secondary"
+                    };
+
+                    <tr>
+                        <td><code>@order.OrderCode</code></td>
+                        <td>
+                            <div class="admin-customer-name">@order.User.FullName</div>
+                            <div class="admin-customer-sub">@order.User.Username</div>
+                        </td>
+                        <td>@order.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-center">@order.OrderItems.Sum(oi => oi.Quantity)</td>
+                        <td class="text-end">@($"{order.TotalAmount.ToString("N0", vi)} ₫")</td>
+                        <td><span class="badge @badgeClass">@order.Status</span></td>
+                        <td class="text-end">
+                            @if (order.Status == "Completed")
+                            {
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a class="btn btn-steam-outline btn-sm"
+                                       asp-area="" asp-controller="Order" asp-action="Receipt" asp-route-orderCode="@order.OrderCode"
+                                       target="_blank" title="Xem hóa đơn">
+                                        <i class="bi bi-receipt"></i>
+                                    </a>
+                                    <form asp-area="Admin" asp-controller="OrderAdmin" asp-action="UpdateStatus"
+                                          method="post" class="d-inline"
+                                          onsubmit="return confirm('Hoàn tiền đơn @order.OrderCode? Game key sẽ bị thu hồi và điểm thưởng bị trừ lại.');">
+                                        <input type="hidden" name="id" value="@order.Id" />
+                                        <input type="hidden" name="status" value="Cancelled" />
+                                        <button type="submit" class="btn btn-danger btn-sm" title="Hoàn tiền & thu hồi">
+                                            <i class="bi bi-arrow-counterclockwise"></i> Hoàn tiền
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                            else if (order.Status == "Cancelled")
+                            {
+                                <a class="btn btn-steam-outline btn-sm"
+                                   asp-area="" asp-controller="Order" asp-action="Receipt" asp-route-orderCode="@order.OrderCode"
+                                   target="_blank" title="Xem hóa đơn">
+                                    <i class="bi bi-receipt"></i> Hóa đơn
+                                </a>
+                            }
+                            else
+                            {
+                                <form asp-area="Admin" asp-controller="OrderAdmin" asp-action="UpdateStatus"
+                                      method="post" class="d-inline-flex align-items-center gap-1 admin-status-form">
+                                    <input type="hidden" name="id" value="@order.Id" />
+                                    <select name="status" class="form-select form-select-sm admin-status-select">
+                                        <option value="PendingPayment" selected="@(order.Status == "PendingPayment")">PendingPayment — Chờ thanh toán</option>
+                                        <option value="Completed" selected="@(order.Status == "Completed")">Completed — Đã hoàn thành</option>
+                                        <option value="Cancelled" selected="@(order.Status == "Cancelled")">Cancelled — Đã hủy</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary btn-sm" title="Lưu trạng thái">
+                                        <i class="bi bi-save"></i>
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.min.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/datatables/dataTables.min.js"></script>
+    <script>
+        new DataTable('#ordersTable', {
+            pageLength: 10,
+            order: [],
+            columnDefs: [
+                { orderable: false, targets: [6] }
+            ],
+            language: {
+                search: 'Tìm:',
+                lengthMenu: 'Hiện _MENU_ dòng',
+                info: 'Hiển thị _START_–_END_ / _TOTAL_ đơn',
+                infoEmpty: 'Không có đơn hàng nào',
+                zeroRecords: 'Không tìm thấy đơn phù hợp',
+                paginate: { previous: 'Trước', next: 'Sau' }
+            }
+        });
+    </script>
+}

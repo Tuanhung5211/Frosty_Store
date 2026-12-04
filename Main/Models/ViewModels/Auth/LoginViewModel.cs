@@ -1,0 +1,19 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Main.Models.ViewModels.Auth
+{
+    public class LoginViewModel
+    {
+        [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập")]
+        [Display(Name = "Tên đăng nhập")]
+        public string Username { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Vui lòng nhập mật khẩu")]
+        [DataType(DataType.Password)]
+        [Display(Name = "Mật khẩu")]
+        public string Password { get; set; } = string.Empty;
+
+        [Display(Name = "Ghi nhớ đăng nhập (30 ngày)")]
+        public bool RememberMe { get; set; }
+    }
+}

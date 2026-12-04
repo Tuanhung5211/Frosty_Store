@@ -1,0 +1,80 @@
+[D7.1] Indexes + Custom 404/500 + fix .Result trong View
+Trang thai: HOAN THANH - 3 lan build deu 0 errors 0 warnings
+Khong doi logic nghiep vu; khong chay migration (khong can).
+
+## A. Indexes
+- Doc ApplicationDbContext.cs:78-87 => Username, Email DA CO unique index tu D1.
+- Doc ApplicationDbContext.cs:148 => OrderCode DA CO unique index tu D1.
+- Khong them trung; khong tao migration moi. Build #1: 0/0.
+
+## B. Custom 404/500
+- HomeController.cs: them action NotFoundPage(int? statusCode = 404) -> View("NotFound"), ViewData["StatusCode"].
+- Program.cs: them app.UseStatusCodePagesWithReExecute("/Home/NotFoundPage", "?statusCode={0}")
+  truoc UseRouting (sau UseSession).
+- Views/Shared/NotFound.cshtml (moi): ma status, tieu de, nut ve Store + nut Support.
+- Views/Shared/Error.cshtml (cap nhat): thay template mac dinh tieng Anh bang giao dien dark
+  tieng Viet, hien RequestId (neu co), nut ve Store + nut Support.
+- site.css: them .error-page, .error-code (#66c0f4, 4.5rem).
+- Build #2: 0/0.
+
+## C. Fix .Result
+- Views/Shared/_Layout.cshtml:7-10: thay
+  NotifService.GetUnreadCountAsync(...).Result -> await NotifService.GetUnreadCountAsync(...)
+  NotifService.GetMyRecentAsync(...).Result -> await NotifService.GetMyRecentAsync(...)
+- Razor view ho tro await truc tiep trong block code; khong can using moi.
+- Build #3: 0/0.
+
+## Test
+1. GET /khong-ton-tai => HTTP 404 (giu nguyen status) + "Không tìm thấy trang" + nut "Về trang chủ"
+2. GET /Home/Error => giao dien 500 custom + nut "Gửi yêu cầu hỗ trợ"
+3. Login player1 + GET / => HTTP 200, bell + username + danh sách 11 game render binh thuong
+Ghi chu: khi doc file test bang PowerShell can -Encoding UTF8 (mac dinh ANSI lam sai phat hien tieng Viet).
+
+[D7.2] Login Lockout - chong brute force (fix HIGH #9 tu audit D6.0)
+Trang thai: HOAN THANH - build 0 errors 0 warnings (sau A va B), migration da apply
+File sua:
+- Main/Models/Entities/User.cs: them FailedLoginCount (int, default 0) + LockoutEnd (DateTime?)
+- Main/Controllers/AuthController.cs: const MaxFailedLoginAttempts=5, LockoutDuration=15 phut
+- Main/Data/Migrations/<ts>_AddLoginLockout.cs (+ Designer)
+- docs/AgentResults_D7.txt, docs/ConversationLog_D7.md cap nhat
+Logic:
+- Dang nhap sai: tang FailedLoginCount, luu DB; lan 5 dat LockoutEnd=UtcNow+15p va bao "khoa 15 phut"
+- Dang dang khoa (LockoutEnd > UtcNow): tu choi, bao gio mo khoa
+- Het han (LockoutEnd <= UtcNow): reset count=0, lockout=null truoc khi verify
+- Dang nhap dung: reset count=0/lockout=null, rehash neu can, luu 1 lan roi SignIn
+- Khong doi Luong nghiep vu khac; khong thay IsActive
+Test:
+1-4 sai: count 1,2,3,4, Lockout NULL; thong bao "Con 4 lan thu" o lan dau
+5 sai: count=5, LockoutEnd duoc set (~+15p), thong bao khoa
+6 dung pass nhung dang khoa: van tu choi
+7 SQL set LockoutEnd qua khu + dung pass: dang nhap thanh cong, count=0, lock=null
+8 admin login binh thuong; DB da reset sach (DirtyUsers=0)
+
+[D7.3] Upload magic bytes + Cart price re-validate UI
+Trang thai: HOAN THANH - build 0 errors 0 warnings sau moi phan
+Khong doi logic thanh toan (D6.1 da fix o Checkout).
+
+## A. Magic bytes
+- Main/Services/IImageValidator.cs (interface) + ImageValidator.cs (implementation)
+  - JPG/JPEG: FF D8 FF; PNG: 89 50 4E 47 0D 0A 1A 0A; WebP: RIFF + "WEBP"
+  - file phai co duoc seek; doc prefix roi tra Position ve cu
+- Program.cs: AddScoped<IImageValidator, ImageValidator>()
+- Admin/GameController.cs: inject IImageValidator; bo mang AllowedImageExtensions;
+  doc IFormFile vao MemoryStream, goi validator, chi ghi file neu hop le (size van <=5MB)
+- Loi bao: "Ảnh bìa không hợp lệ: chỉ chấp nhận JPG/PNG/WebP với nội dung đúng định dạng."
+
+## B. Cart UI
+- Models/ViewModels/Cart/CartDisplayItem.cs + CartViewModel.cs (moi)
+- CartController.Index: async, load Games tu DB (AsNoTracking) theo GameId trong gio,
+  tinh CurrentPrice = SalePrice ?? Price, IsAvailable = !IsDeleted && Status==Approved,
+  SessionPrice giu nguyen tu Session; KHONG ghi lai Session
+- Views/Cart/Index.cshtml: hien CurrentPrice, badge "Giá đã đổi" + gia cu (game-price-old),
+  alert neu co game ngung ban / doi gia; Total tinh theo gia hien tai cua game con ban
+- Checkout/SimulatePayment khong doi
+
+## Test
+A1. File ten fake.jpg nhung noi dung text => bi tu choi, DB khong them game
+A2. Anh jpg that => them game thanh cong; da cleanup ve 11 game
+B1. Cart truoc doi gia: hien 200.000, khong canh bao
+B2. Admin doi gia 200k -> 250k: Cart hien 250.000 + badge "Giá đã đổi" + gia cu 200.000 + alert
+Ghi chu: DB da restore price 200000 cho Game 1; khong co don hang/test rác

@@ -1,0 +1,64 @@
+@model Main.Models.ViewModels.Admin.GameEditViewModel
+
+@{
+    ViewData["Title"] = "Sửa game";
+}
+
+<div class="admin-form-card">
+    <form asp-area="Admin" asp-controller="Game" asp-action="Edit" method="post" class="row g-3">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="CoverImagePath" />
+
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+        <div class="col-md-8">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Status" class="form-label"></label>
+            <select asp-for="Status" class="form-select">
+                <option value="Approved">Approved</option>
+                <option value="Draft">Draft</option>
+            </select>
+            <span asp-validation-for="Status" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Price" class="form-label"></label>
+            <input asp-for="Price" asp-format="{0:0.##}" type="number" min="0" step="1000" class="form-control" />
+            <span asp-validation-for="Price" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="SalePrice" class="form-label"></label>
+            <input asp-for="SalePrice" asp-format="{0:0.##}" type="number" min="0" step="1000" class="form-control" />
+            <span asp-validation-for="SalePrice" class="text-danger small"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Ảnh bìa</label>
+            <div>
+                <img src="@(string.IsNullOrWhiteSpace(Model.CoverImagePath) ? "/images/games/placeholder.jpg" : Model.CoverImagePath)"
+                     alt="@Model.Title" class="admin-thumb admin-thumb-lg" />
+            </div>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" rows="5" class="form-control"></textarea>
+            <span asp-validation-for="Description" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-steam">
+                <i class="bi bi-save"></i> Lưu
+            </button>
+            <a class="btn btn-steam-outline" asp-area="Admin" asp-controller="Game" asp-action="Index">
+                <i class="bi bi-arrow-left"></i> Hủy
+            </a>
+        </div>
+    </form>
+</div>

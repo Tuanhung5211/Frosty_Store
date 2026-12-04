@@ -1,0 +1,123 @@
+@model FrostyStore.Models.TrackOrderViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = LanguageHelper.T("TrackOrder");
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+
+    string Money(decimal value) => value.ToString("N0", vi) + " ₫";
+
+    string StatusText(string status) => status.ToLowerInvariant() switch
+    {
+        "completed" => LanguageHelper.T("StatusCompleted"),
+        "cancelled" => LanguageHelper.T("StatusCancelled"),
+        "pendingpayment" => LanguageHelper.T("StatusPendingPayment"),
+        _ => status
+    };
+
+    string StatusClass(string status) => status.ToLowerInvariant() switch
+    {
+        "completed" => "bg-[#4c6b22] text-[#beee11]",
+        "cancelled" => "bg-red-900/60 text-red-200",
+        _ => "bg-[#4a5b6b] text-ice-blue"
+    };
+}
+
+<main class="site-container relative z-10 pb-14">
+    <div class="mb-5">
+        <p class="section-kicker">FROSTY STORE</p>
+        <h1 class="font-display text-2xl font-black text-frost-white">@LanguageHelper.T("TrackOrderTitle")</h1>
+        <p class="mt-1 text-[11px] text-steel-muted">@LanguageHelper.T("TrackOrderDesc")</p>
+    </div>
+
+    <section class="frost-card bg-store-panel p-5">
+        <h2 class="border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">
+            @SteamIconHelper.Icon("receipt", "mr-1 inline h-4 w-4") @LanguageHelper.T("TrackOrder")
+        </h2>
+
+        <form asp-controller="Home" asp-action="TrackOrder" method="post" class="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label class="block">
+                <span class="text-xs text-steel-muted">@LanguageHelper.T("OrderCodeLabel")</span>
+                <input name="OrderCode" value="@Model.OrderCode" required placeholder="FS..."
+                       autocomplete="off"
+                       class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white placeholder:text-steel-muted" />
+            </label>
+            <label class="block">
+                <span class="text-xs text-steel-muted">@LanguageHelper.T("OrderEmailLabel")</span>
+                <input name="CustomerEmail" type="email" value="@Model.CustomerEmail" required
+                       placeholder="name@example.com" autocomplete="email"
+                       class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white placeholder:text-steel-muted" />
+            </label>
+            <button type="submit" class="btn-primary px-5 py-2 text-sm">@LanguageHelper.T("TrackButton")</button>
+        </form>
+
+        @if (!string.IsNullOrEmpty(Model.Error))
+        {
+            <p class="mt-4 rounded-sm border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">@Model.Error</p>
+        }
+    </section>
+
+    @if (Model.Searched && Model.Found)
+    {
+        <section class="frost-card mt-5 bg-store-panel p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-steel pb-3">
+                <div>
+                    <p class="text-[10px] uppercase tracking-widest text-steel-muted">@LanguageHelper.T("OrderCodeLabel")</p>
+                    <h2 class="font-display text-lg font-black text-frost-white">@Model.OrderCode</h2>
+                </div>
+                <span class="capsule-tag @StatusClass(Model.Status)">@StatusText(Model.Status)</span>
+            </div>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                <div class="rounded-sm bg-slate-steel/30 p-3">
+                    <p class="text-[10px] uppercase text-steel-muted">@LanguageHelper.T("TotalAmount")</p>
+                    <p class="mt-1 text-base font-bold text-ice-blue">@Money(Model.TotalAmount)</p>
+                </div>
+                <div class="rounded-sm bg-slate-steel/30 p-3">
+                    <p class="text-[10px] uppercase text-steel-muted">@LanguageHelper.T("OrderDate")</p>
+                    <p class="mt-1 text-sm text-frost-white">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                </div>
+                <div class="rounded-sm bg-slate-steel/30 p-3">
+                    <p class="text-[10px] uppercase text-steel-muted">@LanguageHelper.T("PaidAt")</p>
+                    <p class="mt-1 text-sm text-frost-white">@(Model.PaidAt?.ToString("dd/MM/yyyy HH:mm") ?? "—")</p>
+                </div>
+            </div>
+
+            <h3 class="mt-5 border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">
+                @LanguageHelper.T("OrderGames")
+            </h3>
+            <div class="mt-2 divide-y divide-slate-steel/60">
+                @foreach (var item in Model.Items)
+                {
+                    <div class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                        <div>
+                            <p class="font-bold text-frost-white">@item.GameTitle</p>
+                            <p class="text-steel-muted">@LanguageHelper.T("Quantity") × @item.Quantity</p>
+                        </div>
+                        <p class="font-bold text-ice-blue">@Money(item.UnitPrice * item.Quantity)</p>
+
+                        @if (Model.ShowLibrary)
+                        {
+                            <div class="w-full">
+                                @if (item.InLibrary)
+                                {
+                                    <span class="mt-1 inline-flex items-center gap-1 rounded-sm border border-[#4c6b22]/60 bg-[#4c6b22]/15 px-2 py-1 text-[11px] text-[#beee11]">
+                                        <i class="bi bi-check2-circle"></i> @LanguageHelper.T("AddedToLibrary")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <p class="mt-1 text-[11px] text-steel-muted">@LanguageHelper.T("WillAddToLibrary")</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (!Model.ShowLibrary)
+            {
+                <p class="checkout-note mb-0 mt-4">@LanguageHelper.T("WillAddToLibrary")</p>
+            }
+        </section>
+    }
+</main>

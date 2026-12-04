@@ -1,0 +1,28 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Đã xảy ra lỗi";
+}
+
+<div class="error-page">
+    <div class="error-code">500</div>
+    <h1 class="h4 mb-2">Đã xảy ra lỗi trong quá trình xử lý</h1>
+    <p class="text-muted mb-3">
+        Hệ thống gặp sự cố khi thực hiện yêu cầu. Vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ.
+    </p>
+
+    @if (Model.ShowRequestId)
+    {
+        <p class="mb-4">
+            Mã yêu cầu: <code class="text-info">@Model.RequestId</code>
+        </p>
+    }
+
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a class="btn btn-steam" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-house"></i> Về trang chủ
+        </a>
+        <a class="btn btn-steam-outline" asp-controller="Support" asp-action="Index">
+            <i class="bi bi-life-preserver"></i> Gửi yêu cầu hỗ trợ
+        </a>
+    </div>
+</div>

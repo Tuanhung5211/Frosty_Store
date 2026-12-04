@@ -1,0 +1,99 @@
+@model FrostyStore.Models.PointsShopViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = LanguageHelper.T("PointsShop");
+}
+
+<main class="site-container relative z-10 pb-14">
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="section-kicker">FROSTY STORE</p>
+            <h1 class="font-display text-2xl font-black text-frost-white">
+                @SteamIconHelper.Icon("coins", "mr-1 inline h-5 w-5") @LanguageHelper.T("PointsShop")
+            </h1>
+            <p class="mt-1 text-[11px] text-steel-muted">@LanguageHelper.T("RewardPoints"): 100 / 10.000đ</p>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn-secondary px-3 py-1.5 text-[11px]">← @LanguageHelper.T("ContinueShopping")</a>
+    </div>
+
+    <section class="frost-card steam-hero-panel flex flex-wrap items-center justify-between gap-3 bg-store-panel p-4">
+        <div>
+            <p class="text-[10px] uppercase tracking-widest text-steel-muted">@LanguageHelper.T("RewardPoints")</p>
+            <p id="pointsBalance" class="font-display text-3xl font-black text-[#beee11]">@Model.Points</p>
+        </div>
+        <p class="max-w-sm text-[11px] leading-relaxed text-steel-muted">@LanguageHelper.T("DiscoveryDesc")</p>
+    </section>
+
+    <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach (var item in Model.Items)
+        {
+            <article class="steam-card frost-card overflow-hidden">
+                <div class="flex aspect-video items-center justify-center bg-gradient-to-br from-[#22374d] to-[#101822]">
+                    @SteamIconHelper.Icon(item.Icon, "h-12 w-12 text-ice-blue")
+                </div>
+                <div class="bg-store-panel p-3">
+                    <h2 class="text-sm font-bold text-frost-white">@item.Name</h2>
+                    <p class="mt-1 text-[11px] leading-relaxed text-steel-muted">@item.Description</p>
+                    <div class="mt-3 flex items-center justify-between gap-2">
+                        <span class="steam-price-chip">@item.Cost @LanguageHelper.T("RewardPoints")</span>
+                        <button type="button" class="btn-primary px-3 py-1 text-[10px]"
+                                data-redeem data-item="@item.Id" data-cost="@item.Cost">
+                            @LanguageHelper.T("Redeem")
+                        </button>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+
+    <p id="pointsMessage" class="mt-4 hidden text-xs text-ice-blue"></p>
+</main>
+
+<script>
+    (() => {
+        const i18n = {
+            redeemed: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(LanguageHelper.T("Redeemed"))),
+            notEnough: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(LanguageHelper.T("NotEnoughPoints")))
+        };
+
+        const storageKey = 'frosty:points';
+        const ownedKey = 'frosty:redeemed';
+        const balanceEl = document.getElementById('pointsBalance');
+        const messageEl = document.getElementById('pointsMessage');
+        let balance = Number(localStorage.getItem(storageKey) ?? '@Model.Points');
+        let owned = [];
+
+        try { owned = JSON.parse(localStorage.getItem(ownedKey) || '[]'); } catch { owned = []; }
+
+        function paint() {
+            balanceEl.textContent = String(balance);
+            document.querySelectorAll('[data-redeem]').forEach(btn => {
+                const already = owned.includes(btn.dataset.item);
+                btn.disabled = already || balance < Number(btn.dataset.cost);
+                if (already) btn.textContent = '✓';
+            });
+        }
+
+        document.querySelectorAll('[data-redeem]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cost = Number(btn.dataset.cost);
+                const item = btn.dataset.item;
+                if (balance < cost) {
+                    messageEl.textContent = i18n.notEnough;
+                    messageEl.classList.remove('hidden');
+                    return;
+                }
+                balance -= cost;
+                localStorage.setItem(storageKey, String(balance));
+                if (!owned.includes(item)) owned.push(item);
+                localStorage.setItem(ownedKey, JSON.stringify(owned));
+                messageEl.textContent = `${i18n.redeemed} · ${item}`;
+                messageEl.classList.remove('hidden');
+                window.frostyToast?.(i18n.redeemed, 'success');
+                paint();
+            });
+        });
+
+        paint();
+    })();
+</script>

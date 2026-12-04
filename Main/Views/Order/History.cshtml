@@ -1,0 +1,156 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Order.OrderHistoryViewModel
+
+@{
+    ViewData["Title"] = "Lịch sử đơn hàng";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var completedCount = Model.Orders.Count(o => o.Status == "Completed");
+    var pendingCount = Model.Orders.Count(o => o.Status == "PendingPayment" || o.Status == "Pending");
+}
+
+<section class="store-hero mb-4">
+    <h1 class="store-title h3 mb-2">Lịch sử đơn hàng của tôi</h1>
+    <p class="store-subtitle">Theo dõi các đơn đã mua và trạng thái thanh toán.</p>
+</section>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="order-kpi">
+            <div class="order-kpi-label">Tổng số đơn</div>
+            <div class="order-kpi-value">@Model.TotalOrders</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="order-kpi">
+            <div class="order-kpi-label">Tổng chi tiêu</div>
+            <div class="order-kpi-value">@($"{Model.TotalSpent.ToString("N0", vi)} ₫")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="order-kpi">
+            <div class="order-kpi-label">Số đơn hoàn tất</div>
+            <div class="order-kpi-value">@completedCount</div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Orders.Count == 0)
+{
+    <div class="cart-empty text-center">
+        <i class="bi bi-receipt" style="font-size: 2.5rem; color: #66c0f4;"></i>
+        <p class="mt-3 mb-3">Bạn chưa có đơn hàng nào. Hãy vào Store mua sắm!</p>
+        <a class="btn btn-steam" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-shop"></i> Vào Store
+        </a>
+    </div>
+}
+else
+{
+    <div class="wallet-panel">
+        <div class="table-responsive">
+            <table class="table transaction-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-center">Số game</th>
+                        <th class="text-end">Tổng tiền</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Orders)
+                    {
+                        var badgeClass = order.Status switch
+                        {
+                            "Completed" => "bg-success",
+                            "PendingPayment" => "bg-warning text-dark",
+                            "Pending" => "bg-warning text-dark",
+                            "Cancelled" => "bg-danger",
+                            _ => "bg-secondary"
+                        };
+
+                        <tr>
+                            <td><code>@order.OrderCode</code></td>
+                            <td>@order.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-center">@order.ItemCount</td>
+                            <td class="text-end">@($"{order.TotalAmount.ToString("N0", vi)} ₫")</td>
+                            <td><span class="badge @badgeClass">@order.Status</span></td>
+                            <td class="text-end">
+                                @if (order.Status == "Completed" || order.Status == "Cancelled")
+                                {
+                                    <a class="btn btn-steam-outline btn-sm me-1"
+                                       asp-controller="Order" asp-action="Receipt" asp-route-orderCode="@order.OrderCode">
+                                        <i class="bi bi-receipt"></i> Hóa đơn
+                                    </a>
+                                }
+                                <button type="button" class="btn btn-primary btn-sm"
+                                        data-bs-toggle="modal" data-bs-target="#orderModal-@order.Id">
+                                    <i class="bi bi-eye"></i> Xem chi tiết
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (pendingCount > 0)
+        {
+            <p class="checkout-note mb-0 mt-3">
+                <i class="bi bi-info-circle"></i> Bạn có @pendingCount đơn đang chờ thanh toán.
+            </p>
+        }
+    </div>
+
+    @foreach (var order in Model.Orders)
+    {
+        var modalId = $"orderModal-{order.Id}";
+
+        <div class="modal fade" id="@modalId" tabindex="-1"
+             aria-labelledby="@($"{modalId}Label")" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="@($"{modalId}Label")">
+                            Chi tiết đơn @order.OrderCode
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="table-responsive">
+                            <table class="table transaction-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Tên game</th>
+                                        <th class="text-center">SL</th>
+                                        <th class="text-end">Đơn giá</th>
+                                        <th class="text-end">Thành tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var detail in order.Items)
+                                    {
+                                        <tr>
+                                            <td>@detail.GameTitle</td>
+                                            <td class="text-center">@detail.Quantity</td>
+                                            <td class="text-end">@($"{detail.UnitPrice.ToString("N0", vi)} ₫")</td>
+                                            <td class="text-end">@($"{(detail.UnitPrice * detail.Quantity).ToString("N0", vi)} ₫")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <span class="me-auto">
+                            Tổng: <strong class="text-info">@($"{order.TotalAmount.ToString("N0", vi)} ₫")</strong>
+                        </span>
+                        <button type="button" class="btn btn-steam-outline btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}

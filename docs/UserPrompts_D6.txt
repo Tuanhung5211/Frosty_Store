@@ -1,0 +1,20 @@
+[D6.0] Logic Audit Toàn diện (Code Review cuối trước bảo vệ)
+- CHỈ AUDIT - KHÔNG SỬA CODE (đúng yêu cầu)
+- Đọc trực tiếp 28 file: 13 controller Player/Public, 6 controller Admin, 5 service/helper,
+  Program.cs, ApplicationDbContext.cs, 4 view trọng yếu
+- Quét bằng grep: ~70 file (Views .cshtml, Validators, ViewModels, Entities, csproj)
+- Phân loại: Critical 3, High 8, Medium 12, Low 6
+- Critical: race condition double-spend (SimulatePayment / SimulateTopUp / TopUpAdmin.Approve)
+- High: OrderAdmin đổi Completed->Pending làm mất key trong Library; Checkout không validate game
+  còn bán; Detail lộ game Draft; rollback sau commit khi tạo notification; đổi mật khẩu không revoke
+  cookie cũ; không có lockout đăng nhập
+- Tổng kết: chưa đủ an toàn để bảo vệ nếu hội đồng hỏi sâu về concurrency; nên fix Top 3
+
+[D6.1] Fix 3 Critical + 5 High từ audit D6.0 (không sửa Medium/Low)
+- Critical: conditional UPDATE trong transaction (ExecuteUpdateAsync + rowsAffected) cho SimulatePayment,
+  SimulateTopUp, TopUpAdmin.Approve/Reject
+- High: chặn OrderAdmin đổi Completed→Pending; Checkout re-validate game + giá; Detail lọc Approved;
+  notification ra ngoài transaction; SecurityStamp revoke cookie
+- Thêm User.SecurityStamp + migration AddUserSecurityStamp + middleware kiểm tra claim mỗi request
+- Test: 2 request thanh toán/nạp/duyệt đồng thời chỉ trừ/cộng 1 lần; Draft Detail 404;
+  OrderAdmin báo lỗi; stale cookie redirect Login; login pass mới OK

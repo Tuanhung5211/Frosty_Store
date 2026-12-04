@@ -1,0 +1,129 @@
+@inject Main.Data.ApplicationDbContext DbContext
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var pendingTopUps = DbContext.TopUpRequests.Count(t => t.Status == "Pending");
+    var openTickets = DbContext.SupportTickets.Count(t => t.Status == "Open" || t.Status == "InProgress");
+
+    var isEn = CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+    var isVi = !isEn;
+    var returnUrl = ViewContext.HttpContext.Request.Path + ViewContext.HttpContext.Request.QueryString;
+
+    string NavClass(string controller) =>
+        string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase)
+            ? "admin-menu-link active"
+            : "admin-menu-link";
+}
+<!DOCTYPE html>
+<html lang="@(isEn ? "en" : "vi")" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - FROSTY STORE ADMIN</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/frosty.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="admin-body">
+    <aside class="admin-sidebar">
+        <a class="admin-logo" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+            FROSTY <span>STORE</span>
+            <small class="d-block mt-1 text-uppercase" style="font-size:.65rem;letter-spacing:.2em;color:#8f98a0;">Admin Console</small>
+        </a>
+
+        <p class="admin-menu-caption">@(isEn ? "OPERATIONS" : "VẬN HÀNH")</p>
+        <nav class="admin-menu">
+            <a class="@NavClass("Dashboard")" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                @SteamIconHelper.Icon("dashboard", "admin-menu-icon h-4 w-4") @(isEn ? "Game Sales Dashboard" : "Dashboard Bán Game")
+            </a>
+            <a class="@NavClass("ItemDashboard")" asp-area="Admin" asp-controller="ItemDashboard" asp-action="Index">
+                @SteamIconHelper.Icon("tag", "admin-menu-icon h-4 w-4") @(isEn ? "In-Game Items Dashboard" : "Dashboard Vật phẩm Game")
+            </a>
+            <a class="@NavClass("OrderAdmin")" asp-area="Admin" asp-controller="OrderAdmin" asp-action="Index">
+                @SteamIconHelper.Icon("cart", "admin-menu-icon h-4 w-4") @(isEn ? "Orders" : "Quản lý Đơn hàng")
+            </a>
+            <a class="@NavClass("SupportAdmin")" asp-area="Admin" asp-controller="SupportAdmin" asp-action="Index">
+                @SteamIconHelper.Icon("support", "admin-menu-icon h-4 w-4") @(isEn ? "Support & Refunds" : "Hỗ trợ & Hoàn tiền")
+                @if (openTickets > 0)
+                {
+                    <span class="admin-nav-badge">@openTickets</span>
+                }
+            </a>
+            <a class="@NavClass("Game")" asp-area="Admin" asp-controller="Game" asp-action="Index">
+                @SteamIconHelper.Icon("gamepad", "admin-menu-icon h-4 w-4") @(isEn ? "Games & Sale" : "Quản lý Game & Sale")
+            </a>
+            <a class="@NavClass("TopUpAdmin")" asp-area="Admin" asp-controller="TopUpAdmin" asp-action="Index">
+                @SteamIconHelper.Icon("wallet", "admin-menu-icon h-4 w-4") @(isEn ? "Wallet Top-ups" : "Duyệt Nạp Ví")
+                @if (pendingTopUps > 0)
+                {
+                    <span class="admin-nav-badge">@pendingTopUps</span>
+                }
+            </a>
+            <a class="admin-menu-link" asp-area="" asp-controller="Home" asp-action="Index">
+                @SteamIconHelper.Icon("globe", "admin-menu-icon h-4 w-4") @(isEn ? "Back to Store" : "Quay lại Store")
+            </a>
+        </nav>
+
+        <p class="admin-menu-caption">@(isEn ? "MORE" : "KHÁC")</p>
+        <nav class="admin-menu">
+            <a class="@NavClass("GenreAdmin")" asp-area="Admin" asp-controller="GenreAdmin" asp-action="Index">
+                @SteamIconHelper.Icon("tag", "admin-menu-icon h-4 w-4") @(isEn ? "Genres" : "Quản lý Thể loại")
+            </a>
+        </nav>
+
+        <div class="admin-sidebar-foot">Frosty Store Admin · © 2026</div>
+    </aside>
+
+    <div class="admin-content">
+        <header class="admin-header">
+            <h1 class="admin-page-title h5 mb-0">@ViewData["Title"]</h1>
+
+            <div class="d-flex align-items-center gap-3">
+                <span class="user-chip">
+                    @SteamIconHelper.Icon("shield", "h-4 w-4") @User.Identity?.Name
+                    <span class="badge bg-info text-dark ms-1">ADMIN</span>
+                </span>
+
+                <form asp-area="" asp-controller="Home" asp-action="SetLanguage" method="post" class="d-flex align-items-center gap-1">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button type="submit" name="culture" value="vi-VN"
+                            class="btn btn-sm @(isVi ? "btn-steam" : "btn-steam-outline")">VI</button>
+                    <button type="submit" name="culture" value="en-US"
+                            class="btn btn-sm @(isEn ? "btn-steam" : "btn-steam-outline")">EN</button>
+                </form>
+
+                <form asp-area="" asp-controller="Auth" asp-action="Logout" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-steam-outline btn-sm">
+                        @SteamIconHelper.Icon("logout", "h-4 w-4") @(isEn ? "Sign out" : "Đăng xuất")
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <main class="admin-main">
+            @if (TempData["Success"] is string successMessage)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @SteamIconHelper.Icon("check-circle", "h-4 w-4") @successMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string errorMessage)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @SteamIconHelper.Icon("alert", "h-4 w-4") @errorMessage
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,40 @@
+[D3.1] Tong ket du an - Sinh bo tai lieu bao cao cuoi cung
+- Yeu cau: tao docs/ERD.md (Mermaid erDiagram, 11 bang + PK/FK + 1-1/1-N/N-N)
+- Tao docs/Architecture.md (Mermaid flowchart TD: UI/Controller/Services/Data/DB/External)
+- Chay `dotnet ef migrations script -p Main -o docs/Pipe_Web_DB.sql`
+- Tao docs/BAO_CAO_TONG_KET.md: gioi thieu, cong nghe, 14 chuc nang (Public/Player/Admin),
+  link Architecture + ERD, 8 diem noi bat, huong dan chay (3 tai khoan pass 123456),
+  han che & huong phat trien
+- Tao log D3: UserPrompts_D3.txt, AgentResults_D3.txt, ConversationLog_D3.md
+- Ket qua: script SQL 6662 bytes / 195 dong, co CREATE TABLE; cac file Mermaid + bao cao da tao
+
+[D3.1b] Bo sung FluentValidation cho form Dang ky + Nap tien
+- Cai NuGet FluentValidation 12.2.0 va FluentValidation.DependencyInjectionExtensions 12.2.0
+- Main/Validators/RegisterRequestValidator: Username NotEmpty/Min3/Max50/^[a-zA-Z0-9_]+$,
+  Email NotEmpty+EmailAddress, Password NotEmpty/Min6/phai co chu + so, ConfirmPassword Equal Password,
+  FullName NotEmpty/Max100
+- Main/Validators/TopUpValidator: AbstractValidator<decimal>, InclusiveBetween(10000, 50000000)
+- Program.cs: AddValidatorsFromAssemblyContaining<RegisterRequestValidator>()
+- AuthController.Register va WalletController.CreateTopUp: goi ValidateAsync, them loi vao ModelState
+  / TempData Error
+- Test: username 'abc!' bi tu choi; password 'abcdef' bi tu choi; register hop le thanh cong;
+  topup 9999 va 50000001 bi tu choi; topup 10000 va 50000000 hop le; khong loi console/build
+
+[D3.2] Tao kich ban chi tiet quay Video Demo 5-7 phut
+- Tao docs/VIDEO_SCRIPT.md voi 6 phan: 0:00-0:45 gioi thieu, 0:45-2:00 Public,
+  2:00-4:00 Player, 4:00-5:00 Review+Profile, 5:00-6:30 Admin, 6:30-7:00 tong ket
+- moi moc co: canh, hanh dong tren man hinh, loi thoai, diem ky thuat nhan manh
+- them checklist chuan bi quay (reset DB, 3 tab, OBS, Focus Assist, zoom 125-150%, QR that)
+- them voice-over lien tuc theo moc thoi gian + lenh reset DB nhanh
+- luu y: sau quay doi lai mat khau player1 ve 123456
+
+[D3.3] Dong goi du an - Chuan bi nop bai cuoi cung
+- Tao README.md o thu muc goc Pipe_Web/: ten + mo ta, bang cong nghe, yeu cau he thong,
+  huong dan chay (git clone / dotnet ef database update -p Main / dotnet run --project Main),
+  bang tai khoan test, 14 chuc nang, cau truc thu muc, link tai lieu, lenh build
+- Tao .gitignore (bin/obj/.vs/.idea/*.user/...) de khong nop artifact
+- Kiem tra build release: 0 warning / 0 error
+- Kiem tra day du 14 file tai lieu trong docs/
+
+
+

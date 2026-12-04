@@ -1,0 +1,215 @@
+[D2.1] Top Charts (Public) - Dapper + DataTables
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 5 kịch bản pass
+Package:
+- Dapper 2.1.66 (dotnet add package Dapper --version 2.1.66)
+File tạo mới:
+- Main/Models/Dtos/TopChartItemDto.cs
+- Main/Data/Dapper/TopChartRepository.cs
+- Main/Controllers/TopChartsController.cs
+- Main/Views/TopCharts/Index.cshtml
+- docs/UserPrompts_D2.txt, docs/AgentResults_D2.txt, docs/ConversationLog_D2.md
+File sửa:
+- Main/Program.cs: using Main.Data.Dapper + AddScoped<TopChartRepository>()
+- Main/Views/Shared/_Layout.cshtml: link TOP CHARTS -> asp-controller TopCharts,
+  thêm @await RenderSectionAsync("Styles", required: false) trong <head>
+- Main/wwwroot/css/site.css: .topchart-panel, .topchart-table, .topchart-thumb,
+  .topchart-game-title, .topchart-rank + .gold/.silver/.bronze, DataTables accent vàng
+Chi tiết kỹ thuật:
+- TopChartRepository: IConfiguration.GetConnectionString("DefaultConnection"),
+  SqlConnection + Dapper Query<TopChartItemDto>, tham số @Top chống injection
+- SQL:
+  SELECT TOP (@Top) g.Id, g.Title, g.CoverImagePath,
+         SUM(oi.Quantity) AS TotalSold,
+         SUM(oi.Quantity * oi.UnitPrice) AS TotalRevenue,
+         g.Price
+  FROM OrderItems oi
+  JOIN Orders o ON o.Id = oi.OrderId
+  JOIN Games g  ON g.Id = oi.GameId
+  WHERE o.Status = 'Completed'
+  GROUP BY g.Id, g.Title, g.CoverImagePath, g.Price
+  ORDER BY SUM(oi.Quantity) DESC, SUM(oi.Quantity * oi.UnitPrice) DESC, g.Id
+- TotalRevenue tính theo giá tại thời điểm mua (OrderItems.UnitPrice), không phải giá hiện tại
+- Controller public, không [Authorize]; gọi repository với top = 20
+- View: DataTables 2.3.4 local (JS/CSS), pageLength 10, order: [] giữ thứ tự xếp hạng;
+  cột Ảnh/Thao tác không sort, Hạng/Ảnh/Thao tác không search;
+  td Doanh thu/Số lượng/Giá có data-order số để sort đúng (không sort theo chuỗi "400.000 ₫")
+- Top 1/2/3: class gold/silver/bronze + bi-trophy-fill; còn lại màu accent #66c0f4
+- Empty state: "Chưa có dữ liệu bán hàng."
+- DataTables theme kế thừa Admin, accent vàng (#ffd700) cho focus + trang active
+Kiểm thử end-to-end (Main.exe, port 5199):
+Dữ liệu đầu vào: DB sạch (0 đơn), ví player1 tạm nâng lên 1.000.000 để mua 600k.
+1. anon GET /TopCharts => 200, có "Chưa có dữ liệu bán hàng", không render bảng
+2. navbar Store có href="/TopCharts"
+3. player1 thêm Cyber Racer (200k) + Kingdom Builder (400k) vào giỏ => 2 game
+4. POST /Order/Checkout => ORD-854296D818, tổng 600.000
+5. POST /Order/SimulatePayment => redirect /Library, "Thanh toán thành công"
+6. anon GET /TopCharts => 200, có bảng DataTables, không còn empty state
+7. Có rank gold + silver + icon trophy
+8. Kingdom Builder (400k) đứng trước Cyber Racer (200k)
+9. Doanh thu từng dòng 400.000 / 200.000 đúng; SQL đối chiếu: Kingdom 1 bán/400000, Cyber 1 bán/200000
+10. Số lượng bán = 1 cho cả 2 dòng
+11. DataTables JS/CSS được nhúng, tải 200
+12. Nút Xem trỏ /Home/Detail/6
+13. Browser: search "Cyber" => "Hiển thị 1–1 / 1 game (filtered from 2 total entries)", còn Cyber Racer
+14. Browser: sort Doanh thu asc => Cyber Racer trước; desc => Kingdom Builder trước;
+    header đổi class dt-ordering-asc/desc, aria-sort cập nhật
+15. Console: 0 error
+Ghi chú:
+- Sau test đã xóa Orders/OrderItems/GameKeys (= 0) và trả ví player1 về 500.000
+- Bảng xếp hạng giữ lịch sử: game đã bán vẫn hiện kể cả khi Admin ẩn sau này
+  (nếu ẩn, nút Xem có thể 404 - chưa xử lý trong phạm vi D2.1)
+- Dapper dùng chung connection string "DefaultConnection" với EF Core, DB Pipe_Web_DB
+
+[D2.4] Review / Rating game (chỉ user đã mua mới được đánh giá)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 10 bước pass
+File tạo mới:
+- Main/Models/Entities/Review.cs
+- Main/Models/ViewModels/Review/ReviewItemViewModel.cs
+- Main/Models/ViewModels/Review/ReviewListViewModel.cs
+- Main/Controllers/ReviewController.cs
+- Main/Views/Shared/_StarRating.cshtml
+- Main/Data/Migrations/20261116165927_AddReview.cs (+ Designer)
+File sửa:
+- Main/Data/ApplicationDbContext.cs: DbSet<Review> Reviews, ConfigureReview (unique UserId+GameId,
+  CHECK CK_Reviews_Rating 1-5, User Cascade, Game Restrict); khôi phục TopUpRequests DbSet
+- Main/Controllers/HomeController.cs: Detail load Reviews+User, tính AverageRating, HasPurchased,
+  HasReviewed, MyRating/MyContent, ViewBag.ReviewList
+- Main/Views/Home/Detail.cshtml: sao trung bình cạnh giá; section đánh giá (form theo trạng thái),
+  danh sách review card, empty state, modal xóa
+- Main/wwwroot/css/site.css: .detail-rating, .star-rating, .review-section, .review-card,
+  .review-form, .star-input (CSS highlight), .review-stars
+Chi tiết kỹ thuật:
+- ReviewController [Authorize]: SubmitReview(gameId, rating, content) validate 1-5 + <=1000,
+  kiểm tra GameKeys JOIN Orders (UserId + Status='Completed'); upsert theo (UserId,GameId);
+  DeleteReview chỉ owner được xóa (Forbid nếu không phải owner)
+- HomeController.Detail: AsNoTracking, Include(User), OrderByDescending(CreatedAt);
+  HasPurchased qua GameKeys.Any(GameId && Order.UserId && Order.Status Completed);
+  HasReviewed/MyRating/MyContent từ review của user hiện tại
+- _StarRating.cshtml: @model double, floor full + half (>=0.5) + empty, aria-label X.X/5
+- Detail.cshtml: star-input radio render ngược (5..1) + CSS row-reverse để highlight đúng;
+  form có @Html.AntiForgeryToken, textarea maxlength 1000; modal xác nhận xóa
+- Unique index (UserId, GameId) + CHECK constraint Rating 1-5 ở DB
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. player1 chưa mua Cyber Racer -> "Bạn cần mua game để đánh giá.", không form, avg "Chưa có đánh giá"
+2. mua Cyber Racer (200k) -> form review xuất hiện
+3. submit 5 sao + "Tuyệt vời!" -> success, review hiển thị, avg 5.0/5, 5 sao vàng
+4. player2 (chưa mua) -> thấy review + avg 5.0, không form, thấy "Bạn cần mua game để đánh giá."
+5. player2 POST review (chưa mua) -> "Bạn cần mua game để đánh giá."
+6. player1 sửa 3 sao + "Tạm ổn." -> avg 3.0/5, nội dung mới
+7. player1 xóa review -> "Đã xóa đánh giá.", empty state, "Chưa có đánh giá"
+8. anon Detail -> "Đăng nhập để đánh giá game này." + link /Auth/Login
+9. DB: bảng Reviews tồn tại, count sau test = 0 (đã xóa)
+Ghi chú:
+- DB đã dọn: Orders/OrderItems/GameKeys/Reviews = 0, ví player1 restored 500.000
+- Check constraint + unique index đã có ở DB (migration AddReview)
+- Star input dùng CSS row-reverse + radio để không cần JS
+- Nút Xóa dùng modal Bootstrap + form ẩn submit qua form="deleteReviewForm"
+
+
+[D2.3] Profile cá nhân + Đổi mật khẩu
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 11 bước pass
+File tạo mới:
+- Main/Models/ViewModels/Profile/ProfileViewModel.cs
+- Main/Models/ViewModels/Profile/ChangePasswordViewModel.cs
+- Main/Controllers/ProfileController.cs
+- Main/Views/Profile/Index.cshtml
+- Main/Views/Profile/ChangePassword.cshtml
+- Main/Data/Migrations/20261116165010_AddUserProfileFields.cs (+ Designer)
+File sửa:
+- Main/Models/Entities/User.cs: Country?, JoinedAt, UpdatedAt?
+- Main/Data/ApplicationDbContext.cs: config Country max 100, JoinedAt HasDefaultValueSql(SYSUTCDATETIME())
+- Main/Data/DbSeeder.cs: CreateUser set Country="Việt Nam", JoinedAt=UtcNow
+- Main/Controllers/AuthController.cs: Register set JoinedAt=UtcNow
+- Main/Views/Shared/_Layout.cshtml: dropdown user + logout trong dropdown
+- Main/wwwroot/css/site.css: .profile-card, .profile-card-narrow, .profile-avatar,
+  .profile-info-row, .site-header .dropdown-*
+Chi tiết kỹ thuật:
+- ProfileController [Authorize]: Index GET map User -> ProfileViewModel (Include Wallet);
+  Index POST validate Email format + unique (trừ chính user), FullName required,
+  cập nhật Email/FullName/Country/UpdatedAt; TempData "Cập nhật thông tin thành công"
+- ChangePassword GET/POST: ModelState, New != Old, Confirm == New, verify OldPassword
+  bằng IPasswordHasher<User>, hash mới, UpdatedAt = UtcNow, TempData "Đổi mật khẩu thành công"
+- View Index: card readonly (avatar, username, ngày tham gia, số dư ví, email, họ tên,
+  quốc gia, ngày tham gia) + form chỉnh sửa + nút "Đổi mật khẩu"
+- View ChangePassword: 3 input password + "Xác nhận đổi" + link "Quay lại"
+- Navbar: dropdown trigger username + icon, menu Thông tin cá nhân / Đổi mật khẩu /
+  divider / Đăng xuất (form POST /Auth/Logout)
+- Migration AddUserProfileFields: ALTER Users ADD Country nvarchar(100) NULL,
+  JoinedAt datetime2 NOT NULL DEFAULT SYSUTCDATETIME(), UpdatedAt datetime2 NULL
+- Country seeded "Việt Nam" cho 3 user; DB đã áp dụng migration
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. anon GET /Profile => /Auth/Login?ReturnUrl=%2FProfile
+2. player1 GET /Profile => 200: username, email player1@pipe.com, FullName, Country Việt Nam, Wallet 500.000
+3. navbar dropdown: "Thông tin cá nhân", "Đổi mật khẩu", href /Profile, /Profile/ChangePassword
+4. POST đổi Email -> player1_new@pipe.com => success alert + DB Email = player1_new@pipe.com, UpdatedAt SET
+5. POST Email = admin@pipe.com => "Email đã được sử dụng."
+6. GET /Profile/ChangePassword => 3 input password
+7. POST old=sai123 => "Mật khẩu hiện tại không đúng."
+8. POST new==old => "Mật khẩu mới phải khác mật khẩu hiện tại."
+9. POST old=123456 new=654321 confirm=654321 => success "Đổi mật khẩu thành công"
+10. login 123456 => bị từ chối; login 654321 => OK, navbar có username + dropdown
+11. restore mật khẩu 123456 => success; login 123456 => OK
+Ghi chú:
+- DB đã restore: Email player1@pipe.com, Country Việt Nam, ví 500.000, mật khẩu 123456
+- UpdatedAt của player1 đang SET do test; admin/player2 còn NULL (chưa cập nhật)
+- JoinedAt = thời điểm chạy migration (2026-11-16 16:50:31) cho cả 3 user
+- PasswordHasher dùng chung qua DI; verify/rehash giống AuthController
+
+
+[D2.2] Store nâng cao - Tìm kiếm / Lọc thể loại / Sắp xếp / Phân trang
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 13 bước pass
+File tạo mới:
+- Main/Models/ViewModels/Store/StoreViewModel.cs
+File sửa:
+- Main/Controllers/HomeController.cs: Index(keyword, genreId, sortBy, page = 1)
+- Main/Views/Home/Index.cshtml: filter bar + kết quả + grid + phân trang
+- Main/Data/DbSeeder.cs: tách SeedBaseDataAsync / SeedExtraGamesAsync, thêm 5 game mẫu
+- Main/wwwroot/css/site.css: .store-filter-bar, .store-filter-search, .store-result-summary,
+  .store-pagination (+ .active)
+Chi tiết kỹ thuật:
+- StoreViewModel: Games, Genres, Keyword, GenreId, SortBy, Page, PageSize (6),
+  TotalPages, TotalGames, HasFilter
+- Query: Games.AsNoTracking().Include(Genres)
+  .Where(g => !g.IsDeleted && g.Status == "Approved")
+  + keyword -> g.Title.Contains(keyword.Trim())
+  + genreId -> g.Genres.Any(x => x.Id == genreId)
+- CountAsync trước khi Skip/Take để tính TotalPages = ceil(total / 6) (0 game -> 1 trang)
+- Sort: newest/null -> OrderByDescending(Id); price_asc -> OrderBy(Price).ThenBy(Id);
+  price_desc -> OrderByDescending(Price).ThenBy(Id)
+- Chuẩn hoá page: page < 1 -> 1; page > TotalPages -> TotalPages
+- Genres load riêng AsNoTracking, OrderBy(Name) cho dropdown
+- View: form GET asp-controller Home asp-action Index, giữ value/selected theo Model;
+  dòng "Tìm thấy X game với từ khóa 'Y' (trong thể loại Z)" khi có filter;
+  empty state riêng cho có filter / DB rỗng; returnUrl khi thêm giỏ giữ cả query string
+- Phân trang: chỉ render khi TotalPages > 1; Trước / 1..N / Sau, giữ
+  asp-route-keyword, asp-route-genreId, asp-route-sortBy, asp-route-page
+- DbSeeder: SeedAsync -> SeedBaseDataAsync nếu chưa có Roles, sau đó luôn gọi
+  SeedExtraGamesAsync (kiểm tra theo Title) => chạy lại không nhân đôi
+- 5 game mẫu: Neon Strike 180k (Hành động), Mystic Legends 350k (Nhập vai),
+  Dragon Realm 220k (Giả tưởng), Shadow Protocol 120k (Hành động),
+  Frost Kingdom 280k (Nhập vai + Giả tưởng). Tổng 11 game.
+Kiểm thử end-to-end (Main.exe, port 5199, DB 11 game):
+1. GET / => 6 card, "11 tựa game", trang 1: Frost Kingdom, Shadow Protocol,
+   Dragon Realm, Mystic Legends, Neon Strike, Kingdom Builder; active trang 1
+2. Có link page=2
+3. /?keyword=Cyber => 1 card Cyber Racer, "Tìm thấy 1 game", input giữ "Cyber"
+4. /?genreId=2 (Nhập vai) => 5 card: Frost Kingdom, Mystic Legends, Kingdom Builder,
+   Pixel Warrior, Dungeon Master
+5. Dropdown giữ option Nhập vai selected
+6. /?sortBy=price_asc => Pixel Warrior (100k) đầu, tiếp 120k, 150k, 180k, 200k, 220k
+7. Option "Giá tăng dần" selected
+8. /?sortBy=price_desc => Kingdom Builder (400k) đầu
+9. /?page=2 => 5 card: Space Explorer, Pixel Warrior, Sky Adventure, Dungeon Master,
+   Cyber Racer; active trang 2
+10. /?keyword=e&sortBy=price_asc => 6 card, tổng 9 game (2 trang)
+11. Link trang 2: href="/?keyword=e&sortBy=price_asc&page=2" (giữ filter)
+12. /?keyword=e&sortBy=price_asc&page=2 => 3 card: Dungeon Master, Mystic Legends,
+    Kingdom Builder; link Trang 1 giữ keyword + sortBy
+13. /?keyword=zzzz => 0 card + "Không tìm thấy game phù hợp với bộ lọc."
+Ghi chú:
+- DB hiện 11 game Approved (giữ 5 game seed mới), 0 đơn; ví 0 / 500.000 / 200.000
+- Seeder chạy lại nhiều lần vẫn 11 game (idempotent theo Title)
+- Link phân trang render đúng dạng ?keyword=e&sortBy=price_asc&page=2;
+  test PowerShell phải HtmlDecode trước khi so khớp '&' (không phải lỗi app)
+- pageSize = 6 hợp grid 3 cột x 2 hàng
+

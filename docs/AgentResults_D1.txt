@@ -1,0 +1,456 @@
+=== ĐỒ ÁN PIPE WEB - KẾT QUẢ THỰC HIỆN CỦA AGENT (D1) ===
+
+[D1.1] Khởi tạo Code First - Entities và DbContext
+Trạng thái: HOÀN THÀNH - build 0 errors
+File tạo mới:
+- Main/Models/Entities/Role.cs, User.cs, Wallet.cs, Game.cs, Genre.cs, Order.cs, OrderItem.cs, GameKey.cs
+- Main/Data/ApplicationDbContext.cs
+File sửa:
+- Main/Main.csproj: thêm 3 PackageReference EF Core 10.0.12
+- Main/appsettings.json: thêm ConnectionStrings:DefaultConnection
+- Main/Program.cs: AddDbContext<ApplicationDbContext>(UseSqlServer(...))
+Nội dung chính:
+- N-N Game-Genre qua bảng trung gian GameGenres
+- 1-1 User-Wallet với unique index trên Wallet.UserId
+- 5 cột tiền tệ dùng decimal(18,2)
+- DeleteBehavior: Restrict (Role->User, Game->OrderItem, Game->GameKey),
+  Cascade (User->Wallet, User->Order, Order->OrderItem), SetNull (Order->GameKey)
+Ghi chú: chưa chạy migration theo yêu cầu.
+
+[D1.2] Migration + Seeding
+Trạng thái: HOÀN THÀNH - DB Pipe_Web_DB đã tạo và có dữ liệu
+File tạo mới:
+- Main/Data/Migrations/20261116152615_InitialCreate.cs (+ .Designer.cs)
+- Main/Data/Migrations/ApplicationDbContextModelSnapshot.cs
+- Main/Data/DbSeeder.cs
+File sửa:
+- Main/Program.cs: khối using scope gọi DbSeeder.SeedAsync() sau builder.Build()
+Lệnh đã chạy:
+- dotnet ef migrations add InitialCreate -p Main -o Data/Migrations
+- dotnet ef database update -p Main
+Kết quả kiểm chứng (sqlcmd):
+- Roles=2, Users=3, Wallets=3, Genres=3, Games=6, GameGenres=7
+- Chạy app lần 2: số dòng không đổi => seeding idempotent
+- Mật khẩu hash PBKDF2 (PasswordHasher<User>), tiền tố AQAAAAIAAY
+Lỗi đã xử lý: lần đầu dùng --no-build nên EF không thấy migration, phải build lại.
+Ghi chú: PublisherId đang gán = admin.Id vì chưa có entity Publisher.
+
+[D1.3] Layout Dark Theme (Steam-like) + Placeholder Image
+Trạng thái: HOÀN THÀNH - build 0 errors, trang chủ trả HTTP 200
+File tạo mới:
+- Main/libman.json
+- Main/wwwroot/lib/bootstrap-icons/font/bootstrap-icons.min.css
+- Main/wwwroot/lib/bootstrap-icons/font/fonts/bootstrap-icons.woff(.woff2)
+- Main/wwwroot/images/games/: cyber-racer.jpg, dungeon-master.jpg, sky-adventure.jpg,
+  pixel-warrior.jpg, space-explorer.jpg, kingdom-builder.jpg, placeholder.jpg
+File sửa:
+- Main/Views/Shared/_Layout.cshtml: navbar/body/footer dark theme, bootstrap-icons, data-bs-theme="dark"
+- Main/Views/Shared/_Layout.cshtml.css: để trống (chuyển style sang site.css)
+- Main/wwwroot/css/site.css: bảng màu #171a21 / #1b2838 / #c7d5e0 / #66c0f4 / #5c7e10
+- Main/Controllers/HomeController.cs: inject ApplicationDbContext, Index async lấy 6 game
+- Main/Views/Home/Index.cshtml: grid 3 cột, card gồm ảnh, tên, thể loại, giá VNĐ
+Kết quả kiểm chứng (chạy Main.exe, port 5199):
+- GET / = 200, 6 card game, giá dạng "200.000 ₫"
+- Ảnh placeholder và bootstrap-icons trả 200 (không còn 404)
+Ghi chú:
+- Máy chưa cài LibMan CLI nên bootstrap-icons được tải thủ công về đúng đường dẫn trong libman.json
+- bootstrap 5.3.3 và jquery 3.7.1 có sẵn trong wwwroot/lib đã thỏa yêu cầu (>= 5.3.0 / 3.7.0)
+
+[D1.4] Cookie Authentication - Đăng nhập / Đăng ký / Đăng xuất
+Trạng thái: HOÀN THÀNH - build 0 errors, kiểm thử end-to-end pass
+File tạo mới:
+- Main/Models/ViewModels/Auth/LoginViewModel.cs
+- Main/Models/ViewModels/Auth/RegisterViewModel.cs
+- Main/Controllers/AuthController.cs
+- Main/Views/Auth/Login.cshtml, Main/Views/Auth/Register.cshtml, Main/Views/Auth/AccessDenied.cshtml
+File sửa:
+- Main/Program.cs: AddAuthentication(AddCookie) + AddScoped<IPasswordHasher<User>, PasswordHasher<User>>
+  + app.UseAuthentication() đặt trước UseAuthorization()
+- Main/Views/Shared/_Layout.cshtml: navbar hiện tên user + nút "Đăng xuất" (form POST + antiforgery) khi đã đăng nhập
+- Main/wwwroot/css/site.css: thêm .user-chip, .auth-wrapper, .auth-card
+Cấu hình cookie:
+- LoginPath = /Auth/Login, LogoutPath = /Auth/Logout, AccessDeniedPath = /Auth/AccessDenied
+- ExpireTimeSpan = 30 ngày, SlidingExpiration = true
+Kiểm thử thực tế (Main.exe, port 5199):
+- GET / khi ẩn danh: có link Auth/Login, không có form Auth/Logout
+- POST /Auth/Register (d1_4_test): tạo User Role=Player, Wallet=0.00, tự đăng nhập, redirect về /
+- POST /Auth/Logout: cookie bị xóa, quay lại trạng thái ẩn danh
+- POST /Auth/Login sai mật khẩu: ở lại trang Login, vẫn ẩn danh
+- POST /Auth/Login admin/123456: đăng nhập thành công, navbar hiển thị "admin"
+- Header Set-Cookie: RememberMe=true => expires=+30 ngày; RememberMe=false => session cookie
+Ghi chú:
+- User test d1_4_test đã xóa khỏi DB sau kiểm thử (Users còn 3 dòng đúng như seed)
+- Logout dùng POST + antiforgery token để tránh CSRF (không dùng GET)
+- Kiểm tra phân quyền Role chi tiết: chưa làm, để task sau
+
+[D1.5] Trang Chi tiết Game + Giỏ hàng (Session)
+Trạng thái: HOÀN THÀNH - build 0 errors, kiểm thử end-to-end pass
+File tạo mới:
+- Main/Models/CartItem.cs
+- Main/Services/ICartService.cs
+- Main/Services/CartService.cs
+- Main/Controllers/CartController.cs
+- Main/Views/Home/Detail.cshtml
+- Main/Views/Cart/Index.cshtml
+File sửa:
+- Main/Program.cs: AddHttpContextAccessor, AddSession, AddScoped<ICartService, CartService>, app.UseSession()
+- Main/Controllers/HomeController.cs: thêm action Detail(int id)
+- Main/Views/Shared/_Layout.cshtml: @inject ICartService, badge số lượng giỏ, alert TempData Success/Error
+- Main/Views/Home/Index.cshtml: ảnh + tên game link tới Detail, nút thêm giỏ thành form POST
+- Main/wwwroot/css/site.css: .detail-cover, .genre-badge, .cart-table, .cart-thumb, .cart-summary, .cart-empty
+Chi tiết kỹ thuật:
+- Session key "PIPE_CART", serialize bằng System.Text.Json (JsonSerializerDefaults.Web)
+- AddToCart cộng dồn Quantity nếu game đã có trong giỏ; đơn giá = SalePrice ?? Price
+- Xóa hết item => Remove key khỏi Session (giỏ trống hoàn toàn)
+- returnUrl kiểm tra Url.IsLocalUrl trước khi Redirect (chống open-redirect)
+- Lỗi build đã gặp: CS0246 'CartItem' not found ở ICartService.cs do thiếu using Main.Models (đã sửa)
+Kiểm thử end-to-end (Main.exe, port 5199, cùng 1 WebRequestSession):
+1. GET / => badge giỏ hàng (0)
+2. GET /Cart => hiển thị trạng thái cart-empty
+3. GET /Home/Detail/1 => 200, có "Cyber Racer" + form AddToCart
+4. POST /Cart/AddToCart lần 1 => badge (1)
+5. POST /Cart/AddToCart lần 2 => badge (2) (cộng dồn đúng)
+6. GET /Cart => có Cyber Racer, tổng 400.000, có form Remove
+7. POST /Cart/Remove => giỏ trống (cart-empty), badge (0)
+8. GET /Home/Detail/999 => 404
+Ghi chú:
+- Giỏ hàng lưu Session nên mất khi hết phiên/restart app (đúng yêu cầu, chưa lưu DB)
+- Nút "Tiến hành thanh toán" hiện là link tĩnh, sẽ làm ở task sau
+
+[D1.6] Checkout + VietQR + Email xác nhận
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, kiểm thử end-to-end pass
+Package đã cài:
+- QRCoder 1.8.1
+- SkiaSharp 4.156.1 + SkiaSharp.NativeAssets.Linux.NoDependencies 4.156.1
+- MailKit 4.18.2 (hạ từ 5.0.0, xem mục lỗi)
+File tạo mới:
+- Main/Helpers/VietQrHelper.cs
+- Main/Services/IEmailService.cs
+- Main/Services/EmailService.cs
+- Main/Models/ViewModels/Order/CheckoutSuccessViewModel.cs
+- Main/Controllers/OrderController.cs
+- Main/Views/Order/CheckoutSuccess.cshtml
+File sửa:
+- Main/Program.cs: AddTransient<IEmailService, EmailService>()
+- Main/appsettings.json: thêm section Payment (BankId/AccountNo/AccountName) và Smtp (Enabled/Host/Port/UserName/Password/...)
+- Main/Views/Cart/Index.cshtml: nút thanh toán -> form POST /Order/Checkout
+- Main/wwwroot/css/site.css: .checkout-card, .checkout-row, .qr-box, .qr-image, ...
+Chi tiết kỹ thuật:
+- Payload QR: VIETQR|BankId|SoTaiKhoan|ChuTaiKhoan|SoTien|NoiDung (dạng demo)
+- PngByteQRCode + ECCLevel.Q, pixelsPerModule = 10 => PNG 793 bytes
+- OrderCode = "ORD-" + 10 ký tự đầu của Guid N (12 ký tự, vừa MaxLength 30)
+- Order.Status = "Pending", CreatedAt = DateTime.UtcNow, Note = "Thanh toán bằng VietQR"
+- OrderItem tạo từ giỏ, UnitPrice lấy giá đã chốt lúc thêm giỏ
+- Email chạy trong Task.Run + try/catch log lỗi; EmailService chỉ phụ thuộc IConfiguration/ILogger nên an toàn khi chạy sau request
+- SMTP mặc định Enabled=false => chỉ ghi log warning, không chặn đặt hàng
+- OrderController có [Authorize] => chưa đăng nhập sẽ redirect /Auth/Login
+Lỗi đã gặp và xử lý:
+1. MailKit 5.0.0 đổi API SendAsync (yêu cầu ISendRequest) => CS1503.
+   Đã hạ xuống 4.18.2 (bản 4.x mới nhất, API SendAsync(MimeMessage) ổn định, không còn cảnh báo bảo mật).
+2. Khi test, base64 của ảnh QR bị Razor HTML-encode dấu '+' thành &#x2B; nên regex cắt ngang.
+   => Không phải lỗi app: trình duyệt tự giải mã entity. Test lại với WebUtility.HtmlDecode cho kết quả đúng.
+Kiểm thử end-to-end (Main.exe, port 5199):
+A. POST /Order/Checkout khi chưa đăng nhập => redirect /Auth/Login
+B. Đăng nhập player1 => loggedIn, badge (0)
+C. Thêm 2 game (Cyber Racer 200k + Dungeon Master 300k) => badge (2)
+D. POST /Order/Checkout => 200, sinh OrderCode ORD-5980CCBFBB, QR base64 hợp lệ
+   DB: Orders 1 dòng (UserId=2, TotalAmount=500000, Status=Pending)
+       OrderItems 2 dòng (GameId 1/2, Quantity 1/1, UnitPrice 200000/300000)
+E. Sau checkout: giỏ trống, badge (0)
+F. Chạy lại với 1 game (Sky Adventure 150k): ORD-FDDA56F0C0, QR PNG magic 89 50 4E 47 0D 0A 1A 0A, 793 bytes
+   DB: Orders 1 dòng TotalAmount=150000, OrderItems 1 dòng
+Ghi chú:
+- Dữ liệu test (Orders/OrderItems) đã xóa sau kiểm thử, DB về trạng thái sạch
+- Cần điền Smtp:UserName + Smtp:Password (App Password Gmail) và Smtp:Enabled=true để gửi mail thật
+- sqlcmd hiển thị sai dấu tiếng Việt do codepage console, dữ liệu NVARCHAR trong DB vẫn đúng
+
+[D1.7] Hoàn tất thanh toán: trừ ví + GameKey + Status + QR EMVCo
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 2 kịch bản pass
+File sửa:
+- Main/Helpers/VietQrHelper.cs: viết lại BuildPayload theo EMVCo TLV, thêm ComputeCrc16Ccitt
+- Main/Controllers/OrderController.cs: thêm SimulatePayment, đọc thêm Payment:BankName
+- Main/Models/ViewModels/Order/CheckoutSuccessViewModel.cs: thêm BankName, QrPayload
+- Main/Views/Order/CheckoutSuccess.cshtml: nút "Tôi đã chuyển khoản thành công" + details payload EMVCo
+- Main/appsettings.json: Payment:BankId = 970436 (BIN Vietcombank), thêm Payment:BankName
+- Main/wwwroot/css/site.css: .checkout-payload
+- Main/Main.csproj: gỡ SkiaSharp + SkiaSharp.NativeAssets.Linux.NoDependencies
+Chi tiết kỹ thuật:
+- Payload: TLV(tag 2 số + length 2 số + value)
+  00="01", 01="12", 38 = 00:"A000000727" + 01:(00:BankBIN + 01:STK) + 02:"QRIBFTTA"
+  53="704", 54=Amount, 58="VN", 62 = 01:OrderCode, 63=CRC
+- CRC16-CCITT-FALSE: poly 0x1021, init 0xFFFF, tính trên payload + "6304", in hex 4 số HOA
+- SimulatePayment: BeginTransactionAsync -> trừ ví -> Status="Completed" -> sinh Quantity GameKey
+  (Key = Guid N uppercase 32 ký tự, Status="Sold", GameId, OrderId) -> SaveChanges -> Commit
+- Lỗi giữa chừng => RollbackAsync + log + TempData["Error"]
+- Chặn thanh toán lặp: chỉ xử lý khi Status == "Pending"; đơn phải thuộc đúng user đang đăng nhập
+Kiểm thử:
+1. Payload thực tế:
+   00020101021238540010A00000072701240006970436011001234567890208QRIBFTTA530370454062000005802VN62180114ORD-8104E2E26863048665
+2. CRC: chuỗi "6304" cuối + CRC = 8665. Tính lại độc lập bằng PowerShell => khớp 8665.
+   (Test vector chuẩn CRC16-CCITT("123456789") = 29B1 => khớp.)
+3. Kịch bản 1 - player1 (500.000đ) mua Cyber Racer 200.000đ:
+   - SimulatePayment => 200, hiện alert-success
+   - DB: Wallet player1 = 300.000, Order ORD-8104E2E268 Status = Completed
+   - DB: 1 GameKey mới (Status=Sold, GameId=1, OrderId=3, Key 32 ký tự)
+4. Kịch bản 2 - player2 (200.000đ) mua Kingdom Builder 400.000đ:
+   - SimulatePayment => hiện alert-danger "Số dư không đủ..."
+   - DB: Wallet player2 vẫn 200.000, Order ORD-C2DA54A0BF vẫn Status = Pending, không sinh GameKey
+Lỗi đã gặp khi test:
+- Script PowerShell tính CRC ban đầu ra sai (D2F3 thay vì 8665) do dùng -shl trên [byte] bị tràn 8-bit.
+  Sửa bằng [int]$b -shl 8 => khớp. Không phải lỗi code C#.
+Ghi chú:
+- Dữ liệu test (Orders/OrderItems/GameKeys) đã xóa, ví đã reset về 500.000 / 200.000 / 0
+- Redirect sau thanh toán tạm về /Home/Index; sẽ đổi sang /Library/Index ở D1.8
+- QR dùng BIN 970436 (Vietcombank) trong appsettings; đổi bank khác chỉ cần sửa Payment:BankId
+
+[D1.8] Trang Thư viện (Library)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 3 kịch bản pass
+File tạo mới:
+- Main/Models/ViewModels/Library/LibraryItemViewModel.cs
+- Main/Models/ViewModels/Library/LibraryViewModel.cs
+- Main/Controllers/LibraryController.cs
+- Main/Views/Library/Index.cshtml
+File sửa:
+- Main/Controllers/OrderController.cs: SimulatePayment redirect về /Library/Index (thay vì /Home/Index)
+- Main/Views/Shared/_Layout.cshtml: link "THƯ VIỆN" trước "TOP CHARTS", chỉ hiện khi đã đăng nhập
+- Main/wwwroot/css/site.css: .library-empty, .library-meta, .library-key-row
+Chi tiết kỹ thuật:
+- Query: GameKeys.AsNoTracking().Include(Order).ThenInclude(OrderItems).Where(Order != null
+  && Order.UserId == userId && Order.Status == "Completed") => chỉ lấy key của đơn đã thanh toán của chính user
+- Group theo GameId; sắp xếp key theo Id; lần mua đầu tiên (Order.CreatedAt nhỏ nhất) quyết định
+  PurchasedAt + PurchasePrice (UnitPrice của OrderItem tương ứng)
+- GenresText: nối tên genre bằng ", ", rỗng thì "Chưa phân loại"
+- Items sắp xếp mới mua trước; TotalGames = số game (không phải số key)
+- View: mỗi card có modal riêng id keyModal-{GameId}; nút Copy dùng navigator.clipboard
+  (fallback textarea + execCommand cho trình duyệt cũ), đổi nhãn "Đã copy" 1.5s
+- Ảnh bìa fallback /images/games/placeholder.jpg; ngày mua định dạng dd/MM/yyyy
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. Navbar khi đã đăng nhập có link /Library => True
+2. player1 mua Cyber Racer 200k, checkout ORD-446FC2184A
+3. SimulatePayment => redirect /Library (đúng), header "Thư viện của tôi (1 game)",
+   alert-success hiển thị, có Cyber Racer + nút "Xem Key" + modal keyModal-1
+4. Key trong modal: E0560FD5B5C84AC7BF9A61E6E3DEEE3B (GUID 32 hex), có nút Copy
+5. DB: Wallet player1 = 300.000; Order ORD-446FC2184A = Completed; 1 GameKey (Sold, GameId=1, OrderId=5)
+6. player2 vào /Library => 200, header "Thư viện của tôi (0 game)",
+   hiện "Bạn chưa sở hữu game nào. Hãy vào Store để mua sắm!" + nút Vào Store
+7. Chưa đăng nhập truy cập /Library => redirect /Auth/Login
+8. Mở lại /Library sau khi rời trang => vẫn thấy 1 game (không phụ thuộc TempData)
+Ghi chú:
+- Dữ liệu test (Orders/OrderItems/GameKeys) đã xóa, ví reset 500.000 / 200.000 / 0
+- Nếu 1 game được mua nhiều lần, thư viện vẫn chỉ 1 card nhưng gom đủ danh sách key
+- Modal lặp theo từng game (không dùng JS render) => đơn giản, không cần AJAX
+
+[D1.9] Ví điện tử - Nạp tiền qua VietQR + lịch sử giao dịch
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 3 kịch bản + case phụ pass
+File tạo mới:
+- Main/Models/Entities/TopUpRequest.cs
+- Main/Models/ViewModels/Wallet/WalletViewModel.cs
+- Main/Models/ViewModels/Wallet/TopUpQrViewModel.cs
+- Main/Controllers/WalletController.cs
+- Main/Views/Wallet/Index.cshtml
+- Main/Views/Wallet/TopUpQr.cshtml
+- Data/Migrations/*_AddTopUpRequest.cs (+ Designer, snapshot cập nhật)
+File sửa:
+- Main/Data/ApplicationDbContext.cs: DbSet<TopUpRequest> + ConfigureTopUpRequest
+- Main/Views/Shared/_Layout.cshtml: link "VÍ" (bi-wallet2) giữa THƯ VIỆN và TOP CHARTS
+- Main/wwwroot/css/site.css: .wallet-balance-card, .wallet-balance-amount, .wallet-panel,
+  .wallet-empty, .topup-quick-btns, .transaction-table
+Chi tiết kỹ thuật:
+- Entity: Amount decimal(18,2); Status nvarchar(20) required; Description nvarchar(500);
+  FK User Cascade (đã kiểm tra INFORMATION_SCHEMA + sys.foreign_keys)
+- Index: Wallet (balance) + 20 TopUpRequest mới nhất (OrderByDescending CreatedAt, ThenByDescending Id)
+- CreateTopUp: amount < 10.000 => "Số tiền nạp tối thiểu 10.000 ₫.";
+  amount > 50.000.000 => "Số tiền nạp tối đa 50.000.000 ₫."
+  Tạo Pending + Description "Nạp tiền vào ví" + CreatedAt UtcNow, save để có Id,
+  sinh QR qua VietQrHelper.GenerateQrCode(bankId, accountNo, accountName, amount, "TOPUP-{Id}")
+- SimulateTopUp: chỉ nhận TopUp Pending của đúng user; BeginTransactionAsync ->
+  Wallet.Balance += Amount (tự tạo Wallet nếu thiếu) -> Status = Completed,
+  CompletedAt = UtcNow -> SaveChanges -> Commit; lỗi thì Rollback + log
+- Payment(id): chỉ trả về TopUp Pending của user, còn lại 404
+- TempData success: "Đã nạp {amount:N0} ₫ vào ví." (culture vi-VN)
+- View Index: card gradient số dư, form number (min 10000, step 10000, value 100000),
+  3 nút nhanh 50k/100k/500k set value bằng JS, bảng lịch sử 5 cột (Mã GD, Số tiền,
+  Trạng thái badge xanh/vàng, Ngày tạo, Thao tác -> link Thanh toán khi Pending)
+- View TopUpQr: tái sử dụng .checkout-card/.qr-box, nhấn mạnh nội dung CK "TOPUP-{Id}",
+  form POST SimulateTopUp + antiforgery
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. player2 GET /Wallet => 200, số dư 200.000, "Chưa có giao dịch nào", navbar có link /Wallet
+2. Nạp 5.000 => redirect /Wallet, alert-danger "Số tiền nạp tối thiểu 10.000 ₫.", không tạo bản ghi
+3. Nạp 500.000 => 200, mã TOPUP-1, QR PNG 934 bytes (magic 89 50 4E 47 0D 0A 1A 0A),
+   có nút "Tôi đã chuyển khoản"
+4. SimulateTopUp => redirect /Wallet, alert-success "Đã nạp 500.000 ₫ vào ví.", số dư 700.000
+5. Lịch sử: 1 dòng TOPUP-1, badge Completed
+6. Mở lại /Wallet (không TempData) => vẫn 700.000, 1 dòng
+7. GET /Wallet/Payment/1 khi đã Completed => HTTP 404
+8. Tạo TOPUP-2 (100.000, Pending) => GET /Wallet/Payment/2 => 200, có QR
+9. Chưa đăng nhập GET /Wallet => redirect /Auth/Login
+10. DB: TopUpRequests Id 1 Completed 500.000; Id 2 Pending 100.000; ví player2 700.000
+Lỗi/vướng mắc khi test:
+1. Razor HTML-encode toàn bộ ký tự tiếng Việt thành numeric entity (S&#x1ED1; ...),
+   nên Contains chuỗi thô báo sai. Không phải lỗi app: dùng WebUtility.HtmlDecode khi assert
+   (giống bẫy base64 dấu '+' ở D1.6).
+2. DBCC CHECKIDENT ('TopUpRequests', RESEED, 0) trên bảng vừa tạo (chưa từng có dòng)
+   làm bản ghi đầu tiên có Id = 0 => mã TOPUP-0. Chỉ là đặc thù SQL Server khi test;
+   DB thật (identity seed 1) sẽ bắt đầu từ 1. Sau khi đã có dòng, RESEED 0 => dòng kế tiếp là 1.
+Ghi chú:
+- Dữ liệu test đã xóa (TopUpRequests = 0), ví reset 500.000 / 200.000 / 0
+- Nạp tiền dùng lại VietQrHelper EMVCo + CRC16 nên QR cùng chuẩn với trang thanh toán game
+- Nội dung CK dạng TOPUP-{Id} để đối soát; chưa có webhook ngân hàng nên vẫn dùng nút giả lập
+
+[D1.10] Trang Lịch sử đơn hàng (Order History)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 3 kịch bản + case Pending pass
+File tạo mới:
+- Main/Models/ViewModels/Order/OrderHistoryItemViewModel.cs (kèm OrderHistoryItemDetail)
+- Main/Models/ViewModels/Order/OrderHistoryViewModel.cs
+- Main/Views/Order/History.cshtml
+File sửa:
+- Main/Controllers/OrderController.cs: thêm [HttpGet] History()
+- Main/Views/Shared/_Layout.cshtml: link "ĐƠN HÀNG" (bi-receipt) sau "VÍ"
+- Main/wwwroot/css/site.css: .order-kpi, .order-kpi-label, .order-kpi-value
+Chi tiết kỹ thuật:
+- History(): lấy UserId từ Claim NameIdentifier; Orders.AsNoTracking()
+  .Include(OrderItems).ThenInclude(Game).Where(UserId == userId)
+  .OrderByDescending(CreatedAt).ThenByDescending(Id)
+- ItemCount = Sum(Quantity) (tổng số game, không phải số dòng)
+- TotalSpent = tổng TotalAmount của các đơn Status = "Completed" (không tính Pending)
+- TotalOrders = số đơn hiển thị (lấy tất cả trạng thái, không lọc)
+- View: 3 KPI (col-md-4), bảng .transaction-table tái sử dụng style Wallet,
+  badge xanh Completed / vàng Pending / đỏ Cancelled / xám mặc định
+- Modal đặt ngoài <table> (không lồng div trong tbody) để HTML hợp lệ; mỗi đơn 1 modal
+  id orderModal-{Id}, bảng con: Tên game, SL, Đơn giá, Thành tiền (= UnitPrice * Quantity),
+  footer hiển thị tổng đơn
+- Trạng thái rỗng: icon bi-receipt + "Bạn chưa có đơn hàng nào. Hãy vào Store mua sắm!" + nút Store
+- Có gợi ý "Bạn có N đơn đang chờ thanh toán" khi tồn tại đơn Pending
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. player1 chưa có đơn => 200, KPI [0 | 0 ₫ | 0], thông báo rỗng, navbar có ĐƠN HÀNG
+2. Mua Cyber Racer 200k + SimulatePayment => ORD-50648ABC23 Completed, ví 300.000
+3. /Order/History => KPI [1 | 200.000 ₫ | 1], có mã đơn, badge Completed, nút Xem chi tiết
+4. Modal orderModal-6 chứa "Cyber Racer"
+5. Tạo thêm đơn Pending 300k (Dungeon Master, chưa thanh toán)
+   => KPI [2 | 200.000 ₫ | 1], badge Pending, đơn mới nhất đứng đầu,
+      hiện "Bạn có 1 đơn đang chờ thanh toán"
+6. Chưa đăng nhập GET /Order/History => redirect /Auth/Login
+Ghi chú:
+- Không phát sinh lỗi build/runtime mới; chỉ lưu ý HTML: modal phải nằm ngoài tbody
+- Dữ liệu test đã xóa (Orders/OrderItems/GameKeys = 0), ví reset 500.000 / 200.000 / 0
+- Đơn Pending (đã tạo Order nhưng chưa bấm thanh toán) vẫn hiện trong lịch sử để user quay lại
+  qua trang CheckoutSuccess; hiện chưa có nút thanh toán lại trực tiếp từ History
+
+[D1.11] Admin Dashboard + phân quyền Admin + Chart.js
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 4 kịch bản pass
+Package / tài nguyên:
+- wwwroot/lib/chartjs/chart.umd.min.js (Chart.js v4.6.1, 210.082 bytes, tải từ jsDelivr)
+File tạo mới:
+- Main/Models/ViewModels/Admin/DashboardViewModel.cs (kèm class RevenueChartData)
+- Main/Areas/Admin/Controllers/DashboardController.cs
+- Main/Areas/Admin/Views/_ViewImports.cshtml
+- Main/Areas/Admin/Views/_ViewStart.cshtml
+- Main/Areas/Admin/Views/Shared/_AdminLayout.cshtml
+- Main/Areas/Admin/Views/Dashboard/Index.cshtml
+File sửa:
+- Main/Program.cs: thêm route areas "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}" trước default
+- Main/Views/Shared/_Layout.cshtml: link "ADMIN" (bi-shield-lock) cuối menu, chỉ khi User.IsInRole("Admin")
+- Main/wwwroot/css/site.css: .admin-body, .admin-sidebar, .admin-content, .admin-header, .admin-kpi-card,
+  .admin-kpi-label/value, .admin-chart-container, .admin-chart-canvas, .chart-range.active + media query <=991px
+Chi tiết kỹ thuật:
+- Index: TotalRevenue = SUM TotalAmount đơn Completed (null-safe => 0);
+  TotalOrders = COUNT tất cả đơn; TotalUsers = COUNT User có Role.Name == "Player";
+  RevenueChartData = JSON camelCase (JsonSerializerDefaults.Web) của 7 ngày để init chart
+- GetRevenueData: day = 7 ngày gần nhất, month = 12 tháng gần nhất, year = 5 năm gần nhất;
+  lọc Completed trong [start, end) rồi group in-memory theo ngày/tháng/năm (dữ liệu nhỏ)
+- Route Area đặt trước default; URL /Admin và /Admin/Dashboard đều vào Dashboard (nhờ default
+  controller=Dashboard/action=Index trong pattern area)
+- _AdminLayout: sidebar fixed 250px (#171a21), menu Dashboard/Quản lý Game (tĩnh)/Quản lý Đơn hàng (tĩnh)/
+  Về Store, header hiện user + form logout POST /Auth/Logout (asp-area="")
+- View: 3 admin-kpi-card, canvas #revenueChart (maintainAspectRatio:false, cao 340px),
+  btn-group Ngày/Tháng/Năm gọi fetch(GetRevenueData?type=...) rồi chart.update()
+- Tooltip + trục Y format vi-VN, line màu #66c0f4, fill rgba(102,192,244,0.15)
+Lỗi đã gặp và xử lý:
+1. Area Admin thiếu _ViewImports.cshtml => tag helper không chạy, anchor/form render ra thuộc tính thô
+   asp-area/asp-controller/asp-action (link Dashboard và nút Logout hỏng).
+   Khắc phục: thêm Areas/Admin/Views/_ViewImports.cshtml (@using Main, @using Main.Models,
+   @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers). Sau đó href="/Admin", form action="/Auth/Logout".
+Kiểm thử end-to-end (Main.exe, port 5199, seed đơn test theo mốc thời gian):
+Dữ liệu test: 4 đơn Completed (100k hôm qua, 200k cách 10 ngày, 300k cách 3 tháng, 400k cách 2 năm)
++ 1 đơn Pending 500k hôm nay; User player1 (Id=2).
+1. admin GET /Admin/Dashboard => 200, KPI [1.000.000 ₫ | 5 | 2] (doanh thu chỉ tính Completed)
+2. Layout: PIPE ADMIN, admin-sidebar, canvas revenueChart, nút Ngày/Tháng/Năm, chart.js được nhúng
+3. day: 7 labels/7 data, sum 100000 (có 100000 hôm qua, không có 200000 ngoài 7 ngày)
+4. month: 12 labels, sum 600000 (100k + 200k + 300k)
+5. year: 5 labels, sum 1000000 (đủ 4 đơn Completed)
+6. GET /lib/chartjs/chart.umd.min.js => 200, 210.082 bytes, header Chart.js v4.6.1
+7. player1 GET /Admin/Dashboard => redirect /Auth/AccessDenied
+8. player1 navbar không có ADMIN; admin navbar có ADMIN (href /Admin)
+9. anon GET /Admin/Dashboard => redirect /Auth/Login?ReturnUrl=%2FAdmin%2FDashboard
+10. Sau khi thêm _ViewImports: sidebar href /Admin, /, logout form action /Auth/Logout,
+    POST logout => về "/" và mất trạng thái đăng nhập
+Ghi chú:
+- Dữ liệu test đã xóa (Orders/GameKeys = 0), ví giữ nguyên 500.000 / 200.000 / 0
+- Chart dùng ngày UTC (CreatedAt lưu UtcNow) => nhãn ngày theo UTC
+- CRUD Game/Order đang để link tĩnh, sẽ làm ở D1.12; sidebar hiện active cố định ở Dashboard
+
+[D1.12] Admin CRUD - Quản lý Game & Quản lý Đơn hàng + DataTables
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 3 kịch bản + phân quyền pass
+Tài nguyên:
+- wwwroot/lib/datatables/dataTables.min.js (DataTables 2.3.4, 98.039 bytes)
+- wwwroot/lib/datatables/dataTables.min.css (30.897 bytes)
+File tạo mới:
+- Main/Models/ViewModels/Admin/GameEditViewModel.cs
+- Main/Areas/Admin/Controllers/GameController.cs
+- Main/Areas/Admin/Controllers/OrderAdminController.cs
+- Main/Areas/Admin/Views/Game/Index.cshtml
+- Main/Areas/Admin/Views/Game/Edit.cshtml
+- Main/Areas/Admin/Views/OrderAdmin/Index.cshtml
+File sửa:
+- Main/Areas/Admin/Views/Shared/_AdminLayout.cshtml: sidebar link thật (Game, OrderAdmin),
+  active theo controller qua NavClass(); thêm @await RenderSectionAsync("Styles")
+- Main/wwwroot/css/site.css: .admin-table-card, .admin-table, .admin-thumb(-lg),
+  .admin-customer-name/-sub, .admin-status-select, .admin-form-card + DataTables dark
+Chi tiết kỹ thuật:
+- GameController:
+  - Index: Games.AsNoTracking().Include(g => g.Genres).OrderBy(Id)
+  - ToggleDelete(id) [POST][ValidateAntiForgeryToken]: đảo IsDeleted, TempData Success, redirect Index
+  - Edit GET: map Game -> GameEditViewModel; Edit POST: whitelist Status {Approved, Draft},
+    ModelState không hợp lệ -> trả lại view, cập nhật Title/Price/SalePrice/Description/Status
+- OrderAdminController:
+  - Index: Orders.AsNoTracking().Include(User).Include(OrderItems).OrderByDescending(CreatedAt)
+  - UpdateStatus(id, status) [POST][ValidateAntiForgeryToken]: whitelist {Pending, Completed, Cancelled},
+    sai -> TempData Error + redirect; đúng -> chỉ đổi Status (không đụng ví/GameKey, đúng đề bài)
+- Game/Index: DataTables 2.x client-side, pageLength 10, tắt sắp xếp cột Ảnh/Thao tác,
+  badge Status + Hiển thị, form Ẩn/Hiện có confirm, nút Sửa
+- Game/Edit: form + validation, ảnh bìa preview, asp-format="{0:0.##}" cho Price/SalePrice
+  để không hiển thị "200000.00" (input type=number)
+- OrderAdmin/Index: badge màu theo trạng thái (Completed xanh, Pending vàng, Cancelled đỏ),
+  dropdown 3 trạng thái + nút Lưu trong từng dòng
+- _AdminLayout: link /Admin/Game và /Admin/OrderAdmin hoạt động, class active theo
+  RouteData["controller"]
+Lỗi đã gặp và xử lý:
+1. Input Price hiển thị value="200000.00" (decimal render theo invariant với type=number).
+   Khắc phục: thêm asp-format="{0:0.##}" cho Price và SalePrice -> value="200000",
+   value="300000"; SalePrice rỗng vẫn value="".
+Kiểm thử end-to-end (Main.exe, port 5199, DB đã reset trước test):
+1. admin GET /Admin/Game => 200, DataTables js/css được nhúng, 6 dòng game, có Kingdom Builder
+2. POST ToggleDelete id=6 => redirect /Admin/Game, alert "Đã ẩn Kingdom Builder",
+   badge "Đang ẩn"; GET / (Store) không còn Kingdom Builder
+3. POST ToggleDelete id=6 lần nữa => Store có lại Kingdom Builder
+4. GET /Admin/Game/Edit/1 => 200, form Title đúng
+5. POST Edit Price 200000 -> 250000 => redirect /Admin/Game, alert "Đã cập nhật Cyber Racer";
+   Store hiển thị 250.000, không còn 200.000
+6. POST Edit restore 200000 => Store hiển thị 200.000
+7. player2 mua Sky Adventure -> tạo đơn ORD-A0C6745A46 (Id=13, Pending)
+8. admin GET /Admin/OrderAdmin => 200, thấy mã đơn, badge Pending vàng, dropdown + nút Lưu
+9. POST UpdateStatus id=13 status=Completed => 200, alert "sang Completed", badge xanh Completed
+10. POST UpdateStatus status="Hacked" => alert "Trạng thái không hợp lệ", DB vẫn Completed
+11. player1 GET /Admin/Game => /Auth/AccessDenied; GET /Admin/OrderAdmin => /Auth/AccessDenied
+12. DataTables assets: js 200/98.039, css 200/30.897
+13. Sau khi thêm asp-format: Edit/1 value="200000", Edit/2 value="300000", SalePrice value=""
+Ghi chú:
+- Dữ liệu test đã xóa (Orders/OrderItems/GameKeys = 0), Games trả về 6 game Approved,
+  IsDeleted=0, Cyber Racer = 200.000/SalePrice NULL; ví 0 / 500.000 / 200.000
+- UpdateStatus chỉ đổi Status theo đúng đề bài: không trừ ví, không sinh GameKey
+  (đơn do admin chuyển Completed sẽ không có key trong Thư viện)
+- Chưa có chức năng Thêm game mới (đề bài chỉ yêu cầu Index/ToggleDelete/Edit)
+
+
+
+

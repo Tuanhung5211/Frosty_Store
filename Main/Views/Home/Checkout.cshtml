@@ -1,0 +1,157 @@
+@model FrostyStore.Models.CartViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Review + Purchase";
+    var items = Model.Items.ToList();
+    var walletBalance = Model.WalletBalance;
+    var points = (int)(Model.TotalAmount / 10000m) * 100;
+    string Money(decimal v) => v.ToString("N0").Replace(",", ".") + "đ";
+}
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <nav class="mb-2 text-[11px] text-steel-muted" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index" class="hover:text-ice-blue">Home</a>
+        <span class="mx-1">›</span>
+        <a asp-controller="Home" asp-action="Cart" class="hover:text-ice-blue">Your Shopping Cart</a>
+        <span class="mx-1">›</span>
+        <span class="text-c6d4df">Review + Purchase</span>
+    </nav>
+
+    <div class="mb-5">
+        <h1 class="text-2xl font-bold tracking-tight text-white">Review + Purchase</h1>
+        <p class="mt-1 text-[11px] text-steel-muted">Kiểm tra lại game và xác nhận thanh toán.</p>
+    </div>
+
+    <div class="mb-5 flex items-center justify-center gap-3 border-y border-white/10 bg-[#16202d] py-2.5 text-[11px]">
+        <a asp-controller="Home" asp-action="Cart" class="text-[#66c0f4] hover:text-white">Payment Info</a>
+        <span class="text-steel-muted">›</span>
+        <span class="rounded-sm bg-[#66c0f4] px-3 py-1 font-bold text-[#0b1620]">Review + Purchase</span>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-[65fr_35fr]">
+        <section class="min-w-0">
+            <div class="rounded-sm border border-white/10 bg-[#16202d]">
+                @foreach (var item in items)
+                {
+                    <div class="flex flex-wrap items-center gap-4 border-b border-white/10 p-3 last:border-b-0"
+                         data-cart-row data-game-id="@item.Id" data-db-game-id="@item.DbGameId">
+                        <img src="@item.BannerUrl" alt="@item.Title" class="aspect-video w-[120px] rounded-sm object-cover" />
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-bold text-white">@item.Title</p>
+                            <p class="mt-1 text-[11px] text-steel-muted">For my account · Số lượng: 1 bản</p>
+                        </div>
+                        <div class="text-right">
+                            @if (item.DiscountPercent > 0)
+                            {
+                                <span class="rounded-sm bg-[#4c6b22] px-1.5 py-0.5 text-[10px] font-bold text-[#beee11]">-@item.DiscountPercent%</span>
+                            }
+                            <p class="mt-1 text-sm font-bold text-white">@Money(item.LineTotal)</p>
+                        </div>
+                    </div>
+                }
+
+                <div class="space-y-2 border-t border-white/10 p-4 text-xs">
+                    <div class="flex items-center justify-between text-steel-muted">
+                        <span>Subtotal:</span>
+                        <span class="text-c6d4df">@Money(Model.TotalAmount)</span>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-white/10 pt-2 text-sm font-bold text-white">
+                        <span>Total:</span>
+                        <span class="text-[#beee11]">@Money(Model.TotalAmount)</span>
+                    </div>
+                </div>
+
+                @if (points > 0)
+                {
+                    <div class="flex items-center justify-between border-t border-[#3a78b1]/40 bg-[#2a4a66] px-4 py-3 text-xs text-white">
+                        <span>Earn Frosty Points for this purchase</span>
+                        <span class="font-bold">@points.ToString("N0")</span>
+                    </div>
+                }
+            </div>
+
+            <div class="mt-3 flex flex-wrap gap-2">
+                <a asp-controller="Home" asp-action="Cart" class="btn-secondary px-4 py-2 text-[11px]">← Quay lại giỏ hàng</a>
+                <a asp-controller="Home" asp-action="Index" class="btn-secondary px-4 py-2 text-[11px]">Continue Shopping</a>
+            </div>
+        </section>
+
+        <aside class="h-fit rounded-sm border border-[#2a475e]/60 bg-[#16202d] p-4 shadow-lg">
+            <h2 class="border-b border-white/10 pb-2 text-xs font-bold uppercase tracking-wider text-c6d4df">Purchasing on Frosty</h2>
+            <p class="mt-3 text-[11px] leading-relaxed text-steel-muted">
+                Sau khi hoàn tất, game sẽ được thêm trực tiếp vào Thư viện của bạn.
+            </p>
+
+            <fieldset id="cartPaymentOptions" class="mt-4">
+                <legend class="text-[11px] font-bold uppercase tracking-wider text-steel-muted">Payment method</legend>
+                <div class="mt-2 grid gap-2">
+                    <label class="flex cursor-pointer items-center gap-2 rounded-sm border border-[#66c0f4]/50 bg-[#1b2838] px-3 py-2 text-xs text-white">
+                        <input type="radio" name="CartPaymentMethod" value="vietqr" checked class="accent-[#66c0f4]" />
+                        <span>VietQR (Chuyển khoản QR)</span>
+                    </label>
+                    @if (walletBalance > 0)
+                    {
+                        <label class="ml-5 flex cursor-pointer items-start gap-2 rounded-sm border border-white/10 bg-[#101822]/70 px-3 py-2 text-[11px] text-c6d4df">
+                            <input type="checkbox" id="cartUseWallet" class="mt-0.5 accent-[#66c0f4]" />
+                            <span>
+                                Dùng số dư ví Frosty (<strong class="text-[#beee11]">@Money(walletBalance)</strong>) —
+                                phần còn thiếu thanh toán bằng VietQR.
+                            </span>
+                        </label>
+                    }
+                    @if (walletBalance >= Model.TotalAmount && Model.TotalAmount > 0)
+                    {
+                        <label class="flex cursor-pointer items-center justify-between rounded-sm border border-white/10 bg-[#101822] px-3 py-2 text-xs text-c6d4df hover:border-[#66c0f4]/40">
+                            <span class="flex items-center gap-2">
+                                <input type="radio" name="CartPaymentMethod" value="wallet" class="accent-[#66c0f4]" />
+                                <span>@LanguageHelper.T("PayByWallet")</span>
+                            </span>
+                            <span class="text-[11px] font-bold text-[#beee11]">@Money(walletBalance)</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            @{
+                var isEn = System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+            }
+            <div class="mt-4 border-t border-white/10 pt-3 text-[11px]">
+                <p class="text-steel-muted">@(isEn ? "Frosty account:" : "Tài khoản Frosty:")</p>
+                <p class="mt-0.5 font-bold text-c6d4df">@User.Identity?.Name</p>
+            </div>
+
+            <label class="mt-4 flex cursor-pointer items-start gap-2 rounded-sm border border-white/10 bg-[#101822]/70 p-2.5 text-[11px] text-c6d4df">
+                <input type="checkbox" id="cartAgreeTerms" class="mt-0.5 accent-[#66c0f4]" />
+                <span>
+                    @if (isEn)
+                    {
+                        <text>I agree to the <strong>Terms of Service</strong> and <strong>Refund Policy</strong> of Frosty Store.</text>
+                    }
+                    else
+                    {
+                        <text>Tôi đồng ý với <strong>Điều khoản dịch vụ</strong> và <strong>Chính sách hoàn tiền</strong> của Frosty Store.</text>
+                    }
+                </span>
+            </label>
+
+            <button id="cartCheckoutBtn" type="button" class="btn-primary mt-3 w-full py-2.5 text-sm">
+                @(isEn ? "Purchase" : "Thanh toán")
+            </button>
+            <p id="cartCheckoutError" class="mt-3 hidden rounded-sm border border-red-800/60 bg-red-950/40 px-3 py-2 text-xs text-red-200"></p>
+
+            <div id="cartQrArea" class="mt-4 hidden rounded-sm border border-white/10 bg-[#101822] p-3 text-center">
+                <p class="text-xs font-bold text-ice-blue">@LanguageHelper.T("TransferVietQR")</p>
+                <img id="cartOrderQr" src="/images/my-vietqr.jpg" onerror="this.src='/images/my-vietqr.jpg'" alt="Mã VietQR" class="mx-auto mt-3 h-44 w-44 rounded-sm bg-white object-contain p-1" />
+                <p id="cartOrderCode" class="mt-2 font-mono text-sm font-bold text-ice-blue">FS-xxxxxx</p>
+                <p class="text-xs text-steel-muted">@LanguageHelper.T("PayAmount"): <span id="cartOrderAmount" class="font-bold text-ice-blue">0đ</span></p>
+                <p id="cartWalletNote" class="mt-1 hidden text-[11px] text-[#beee11]"></p>
+                <button id="cartCheckPaymentBtn" type="button" class="btn-primary mt-3 w-full text-sm">@LanguageHelper.T("CheckPayment")</button>
+                <p id="cartPaymentResult" class="mt-2 hidden text-xs font-semibold text-ice-blue"></p>
+            </div>
+
+            <p class="mt-3 text-center text-[10px] text-steel-muted">
+                @(isEn ? "Payment confirmation will be sent to your account email." : "Xác nhận thanh toán sẽ được gửi tới email tài khoản.")
+            </p>
+        </aside>
+    </div>
+</main>

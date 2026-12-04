@@ -1,0 +1,86 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Wallet.WalletViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Nạp tiền vào tài khoản";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal v) => v.ToString("N0", vi) + "₫";
+}
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <nav class="mb-2 text-[11px] text-steel-muted" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index" class="hover:text-ice-blue">Home</a>
+        <span class="mx-1">›</span>
+        <a asp-controller="Wallet" asp-action="Index" class="hover:text-ice-blue">Ví của tôi</a>
+        <span class="mx-1">›</span>
+        <span class="text-c6d4df">Nạp tiền</span>
+    </nav>
+
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="section-kicker">WALLET</p>
+            <h1 class="text-2xl font-bold tracking-tight text-white">Nạp tiền vào tài khoản</h1>
+            <p class="mt-1 text-[11px] text-steel-muted">Nạp tiền qua VietQR, số dư sẽ được cộng vào ví Frosty.</p>
+        </div>
+        <div class="rounded-sm border border-[#2a475e]/60 bg-[#16202d] px-4 py-2 text-right">
+            <p class="text-[10px] uppercase tracking-wider text-steel-muted">Số dư hiện tại</p>
+            <p class="text-xl font-black text-[#beee11]">@Money(Model.Balance)</p>
+        </div>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-[60fr_40fr]">
+        <section class="rounded-sm border border-white/10 bg-[#16202d] p-4">
+            <h2 class="border-b border-white/10 pb-2 text-xs font-bold uppercase tracking-wider text-c6d4df">Chọn số tiền nạp</h2>
+
+            <form asp-controller="Wallet" asp-action="CreateTopUp" method="post" class="mt-4">
+                @Html.AntiForgeryToken()
+
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    @foreach (var amount in new[] { 50000m, 100000m, 200000m, 500000m })
+                    {
+                        <button type="button" class="topup-amount rounded-sm border border-[#2a475e] bg-[#101822] px-3 py-2 text-xs font-bold text-c6d4df hover:border-[#66c0f4] hover:text-white" data-amount="@amount.ToString("0")">
+                            @Money(amount)
+                        </button>
+                    }
+                </div>
+
+                <label class="mt-4 block">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-steel-muted">Số tiền khác (₫)</span>
+                    <input id="topUpAmount" type="number" name="amount" min="10000" step="10000" value="100000" required
+                           class="mt-1 w-full rounded-sm border border-[#2a475e] bg-[#101822] px-3 py-2 text-sm text-white outline-none focus:border-[#66c0f4]" />
+                </label>
+
+                <div class="mt-4 rounded-sm border border-white/10 bg-[#101822]/70 p-3 text-[11px] leading-relaxed text-steel-muted">
+                    <p class="font-bold text-c6d4df">Lưu ý</p>
+                    <p class="mt-1">Đây là môi trường demo. Sau khi tạo yêu cầu, bạn sẽ thấy mã VietQR và có thể bấm “Tôi đã chuyển khoản thành công” để cộng tiền ngay.</p>
+                    <p class="mt-1">Số tiền nạp tối thiểu: 10.000₫.</p>
+                </div>
+
+                <button type="submit" class="btn-primary mt-4 w-full py-2.5 text-sm">
+                    Tiếp tục nạp tiền
+                </button>
+            </form>
+        </section>
+
+        <aside class="h-fit rounded-sm border border-[#2a475e]/60 bg-[#16202d] p-4">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-c6d4df">Ví Frosty</h2>
+            <p class="mt-3 text-[11px] leading-relaxed text-steel-muted">
+                Dùng số dư ví để thanh toán game nhanh hơn. Tiền nạp được cộng ngay sau khi giao dịch hoàn tất.
+            </p>
+            <a asp-controller="Wallet" asp-action="Index" class="btn-secondary mt-3 flex items-center justify-center gap-1.5 px-3 py-2 text-[11px]">
+                Xem lịch sử giao dịch
+            </a>
+        </aside>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.topup-amount').forEach(button => {
+            button.addEventListener('click', () => {
+                const input = document.getElementById('topUpAmount');
+                if (input) input.value = button.dataset.amount;
+            });
+        });
+    </script>
+}

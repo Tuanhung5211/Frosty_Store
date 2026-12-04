@@ -1,0 +1,80 @@
+﻿@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Chính sách Bảo mật & Điều khoản Frosty Store";
+}
+
+<main class="site-container pb-16 pt-8">
+    <section class="frost-card p-5 sm:p-7">
+        <p class="section-kicker">FROSTY STORE · NORTHWIND</p>
+        <h1 class="section-title mt-1 text-xl sm:text-2xl">Chính sách Bảo mật &amp; Điều khoản Frosty Store</h1>
+        <p class="mt-2 text-[11px] text-steel-muted">
+            Cập nhật lần cuối: 03/12/2026. Áp dụng cho toàn bộ dịch vụ cửa hàng, ví điện tử và khu vực quản trị.
+        </p>
+
+        <div class="mt-5 space-y-5 text-[12px] leading-relaxed text-c6d4df">
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">1. Thông tin chúng tôi thu thập</h2>
+                <p>
+                    Để tạo tài khoản và xử lý đơn hàng, Frosty Store lưu tên đăng nhập, họ tên, email, mật khẩu đã mã hóa,
+                    số dư ví, lịch sử nạp tiền, giỏ hàng, danh sách yêu thích và các đánh giá bạn gửi. Chúng tôi không
+                    thu thập thông tin thẻ thanh toán vì giao dịch được thực hiện qua mã QR ngân hàng (VietQR).
+                </p>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">2. Bảo vệ tài khoản</h2>
+                <ul class="ml-4 list-disc space-y-1">
+                    <li>Mật khẩu được băm bằng <strong>IPasswordHasher</strong> của ASP.NET Core, không lưu dưới dạng văn bản thuần.</li>
+                    <li>Phiên đăng nhập dùng Cookie Authentication, có hiệu lực tối đa 30 ngày và tự gia hạn khi bạn còn hoạt động.</li>
+                    <li>Mỗi lần đổi mật khẩu hoặc thông tin xác thực, mã <strong>SecurityStamp</strong> thay đổi và mọi cookie cũ bị thu hồi.</li>
+                    <li>Đăng nhập sai quá 5 lần sẽ bị khóa tạm thời. Khu vực Admin chỉ truy cập được bởi tài khoản có vai trò Admin.</li>
+                </ul>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">3. Bảo mật thanh toán VietQR và Ví</h2>
+                <ul class="ml-4 list-disc space-y-1">
+                    <li>Mã QR được tạo theo chuẩn EMVCo/VietQR, kèm mã CRC16-CCITT để đối soát nội dung chuyển khoản.</li>
+                    <li>Frosty Store không lưu số tài khoản, mã PIN hay thông tin thẻ của bạn; mọi xác nhận đều do ngân hàng thực hiện.</li>
+                    <li>Tiền chỉ được trừ vào ví sau khi yêu cầu nạp được duyệt; số dư và lịch sử giao dịch hiển thị đầy đủ tại trang Ví.</li>
+                    <li>Nút "Tôi đã chuyển khoản" chỉ là tiện ích của môi trường demo. Khi triển khai thật, giao dịch phải do hệ thống ngân hàng xác nhận.</li>
+                </ul>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">4. Quyền sở hữu game</h2>
+                <ul class="ml-4 list-disc space-y-1">
+                    <li>Khi đơn hàng chuyển sang trạng thái <strong>Đã hoàn thành</strong>, game được thêm trực tiếp vào <a asp-controller="Library" asp-action="Index" class="text-link-blue hover:underline">Thư viện</a> của tài khoản đã mua.</li>
+                    <li>Mỗi tài khoản chỉ sở hữu một bản của mỗi game; không thể mua lại game đã có trong Thư viện.</li>
+                    <li>Quyền sở hữu gắn với tài khoản đã đăng nhập khi mua. Bạn có thể tra cứu trạng thái đơn tại
+                        <a asp-controller="Home" asp-action="TrackOrder" class="text-link-blue hover:underline">Tra cứu đơn hàng</a>.</li>
+                </ul>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">5. Đánh giá và nội dung cộng đồng</h2>
+                <p>
+                    Đánh giá chỉ được gửi bởi người chơi đã sở hữu game. Nội dung phải là trải nghiệm thật, không chứa thông tin
+                    nhạy cảm, đường dẫn độc hại hoặc ngôn ngữ xúc phạm. Chúng tôi có quyền ẩn đánh giá vi phạm.
+                </p>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">6. Điều khoản sử dụng</h2>
+                <p>
+                    Bạn cam kết không sử dụng công cụ tự động để thao túng giá, đặt hàng ảo, gửi ticket rác hay truy cập trái phép
+                    khu vực quản trị. Mọi hành vi gian lận có thể dẫn đến khóa tài khoản và hủy đơn hàng.
+                </p>
+            </div>
+
+            <div>
+                <h2 class="mb-1 text-sm font-bold text-ice-blue">7. Liên hệ &amp; hỗ trợ</h2>
+                <p>
+                    Nếu cần làm rõ về dữ liệu cá nhân, thanh toán hoặc đơn hàng, vui lòng gửi yêu cầu tại
+                    <a asp-controller="Home" asp-action="Support" class="text-link-blue hover:underline">Trung tâm hỗ trợ</a>.
+                    Chúng tôi phản hồi trong vòng 24 giờ làm việc.
+                </p>
+            </div>
+        </div>
+    </section>
+</main>

@@ -1,0 +1,359 @@
+﻿@using Main.Data
+@using Microsoft.EntityFrameworkCore
+@using System.Security.Claims
+@inject ApplicationDbContext Db
+@{
+    var claimValue = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    int? currentUserId = int.TryParse(claimValue, out var parsedId) ? parsedId : null;
+    var guestToken = Context.Request.Cookies["frosty_guest"];
+    var cartCount = await Db.CartItems
+        .Where(c => currentUserId.HasValue
+            ? c.UserId == currentUserId.Value
+            : (guestToken != null && c.User.SecurityStamp == guestToken))
+        .SumAsync(c => c.Quantity);
+    var wishlistCount = await Db.Wishlists.CountAsync(w =>
+        currentUserId.HasValue
+            ? w.UserId == currentUserId.Value
+            : (guestToken != null && w.User.SecurityStamp == guestToken));
+    var walletBalance = currentUserId.HasValue
+        ? Math.Max(
+            await Db.Users.Where(u => u.Id == currentUserId.Value)
+                .Select(u => u.WalletBalance).FirstOrDefaultAsync(),
+            await Db.Wallets.Where(w => w.UserId == currentUserId.Value)
+                .Select(w => w.Balance).FirstOrDefaultAsync())
+        : 0m;
+    var unreadNotificationCount = currentUserId.HasValue
+        ? await Db.Notifications.CountAsync(n => n.UserId == currentUserId.Value && !n.IsRead)
+        : 0;
+    var recentNotifications = currentUserId.HasValue
+        ? await Db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == currentUserId.Value)
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(5)
+            .ToListAsync()
+        : new List<Main.Models.Entities.Notification>();
+    ViewData["FrostyWalletBalance"] = walletBalance;
+
+    var navController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var navAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    var isStoreNav = (navController == "Home" && (navAction == "Index" || navAction == "Detail"))
+                     || navController == "Search";
+    var isLibraryNav = navController == "Library";
+    var isCommunityNav = navController == "Page" && navAction == "News";
+    var isSupportNav = navController == "Support" || (navController == "Home" && navAction == "Support");
+    var isInfoNav = navController == "Page" && navAction == "About";
+    var isChartsNav = navController == "TopCharts";
+
+    var isVi = CultureInfo.CurrentUICulture.Name.StartsWith("vi", StringComparison.OrdinalIgnoreCase);
+    var isEn = CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+    var langTitle = LanguageHelper.T("Language");
+    var searchPlaceholder = LanguageHelper.T("SearchStore");
+    string Money(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    var searchValue = Context.Request.Query["term"].ToString();
+    if (string.IsNullOrWhiteSpace(searchValue))
+    {
+        searchValue = Context.Request.Query["search"].ToString();
+    }
+
+    var popularGames = await Db.Games
+        .AsNoTracking()
+        .Where(g => !g.IsDeleted && g.Status == "Approved")
+        .OrderByDescending(g => g.IsSpotlight)
+        .ThenByDescending(g => g.IsSpecialOffer)
+        .ThenByDescending(g => g.DiscountPercent)
+        .ThenBy(g => g.Title)
+        .Take(5)
+        .ToListAsync();
+}
+
+<header>
+    <div class="global-nav">
+        <div class="site-container flex h-full items-center gap-3">
+            <a asp-controller="Home" asp-action="Index" class="flex shrink-0 items-center gap-2">
+                <span class="steam-logo-mark flex h-7 w-7 items-center justify-center rounded-full text-ice-blue">
+                    @SteamIconHelper.Icon("steam", "h-4 w-4")
+                </span>
+                <span class="brand-wordmark font-display text-sm font-black tracking-[.16em] text-frost-white">FROSTY STORE</span>
+            </a>
+
+            <nav class="hidden min-w-0 items-center gap-3 md:flex xl:gap-5" aria-label="Menu chính">
+                <div class="relative py-2" data-nav-hover>
+                    <a asp-controller="Home" asp-action="Index"
+                       class="nav-link-steam flex shrink-0 items-center whitespace-nowrap pb-0.5 @(isStoreNav ? "border-b-2 border-[#1a9fff] is-active" : "")">
+                        @LanguageHelper.T("Store")
+                    </a>
+                    <div id="menuStore" data-nav-menu class="steam-nav-dropdown absolute left-0 top-full z-50 hidden w-48 bg-[#3d4450] py-1.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                        <a asp-controller="Home" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Trang chủ (Home)</a>
+                        <a asp-controller="Wishlist" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Wishlist</a>
+                        <a asp-controller="Home" asp-action="Cart" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">@LanguageHelper.T("Cart")</a>
+                        <a asp-controller="TopCharts" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Charts</a>
+                        <a asp-controller="Page" asp-action="News" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">@LanguageHelper.T("News")</a>
+                        <a asp-controller="Page" asp-action="About" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">@LanguageHelper.T("About")</a>
+                    </div>
+                </div>
+
+                <div class="relative py-2" data-nav-hover>
+                    <a asp-area="" asp-controller="Library" asp-action="Index"
+                       class="nav-link-steam flex shrink-0 items-center whitespace-nowrap pb-0.5 @(isLibraryNav ? "border-b-2 border-[#1a9fff] is-active" : "")">
+                        Library
+                    </a>
+                    <div id="menuLibrary" data-nav-menu class="steam-nav-dropdown absolute left-0 top-full z-50 hidden w-52 bg-[#3d4450] py-1.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                        <a asp-area="" asp-controller="Library" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Thư viện game</a>
+                        <a asp-area="" asp-controller="Wishlist" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Danh sách yêu thích</a>
+                        <a asp-area="" asp-controller="Order" asp-action="History" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Lịch sử đơn hàng</a>
+                    </div>
+                </div>
+
+                <div class="relative py-2" data-nav-hover>
+                    <a asp-controller="Page" asp-action="News"
+                       class="nav-link-steam flex shrink-0 items-center whitespace-nowrap pb-0.5 @(isCommunityNav ? "border-b-2 border-[#1a9fff] is-active" : "")">
+                        @LanguageHelper.T("Community")
+                    </a>
+                    <div id="menuCommunity" data-nav-menu class="steam-nav-dropdown absolute left-0 top-full z-50 hidden w-56 bg-[#3d4450] py-1.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                        <a asp-controller="Page" asp-action="News" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Tin tức &amp; cập nhật</a>
+                        <a asp-controller="Home" asp-action="Index" asp-fragment="danh-gia" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Đánh giá cộng đồng</a>
+                    </div>
+                </div>
+
+                <div class="relative py-2" data-nav-hover>
+                    <a asp-controller="Support" asp-action="Index"
+                       class="nav-link-steam flex shrink-0 items-center whitespace-nowrap pb-0.5 @(isSupportNav ? "border-b-2 border-[#1a9fff] is-active" : "")">
+                        @LanguageHelper.T("Support")
+                    </a>
+                    <div id="menuSupport" data-nav-menu class="steam-nav-dropdown absolute left-0 top-full z-50 hidden w-56 bg-[#3d4450] py-1.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                        <a asp-controller="Home" asp-action="Support" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Hỗ trợ &amp; hoàn tiền</a>
+                        <a asp-controller="Support" asp-action="Index" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Trung tâm hỗ trợ</a>
+                        <a asp-controller="Home" asp-action="TrackOrder" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">@LanguageHelper.T("TrackOrder")</a>
+                    </div>
+                </div>
+
+                <div class="relative py-2" data-nav-hover>
+                    <a asp-controller="Page" asp-action="About"
+                       class="nav-link-steam flex shrink-0 items-center whitespace-nowrap pb-0.5 @(isInfoNav ? "border-b-2 border-[#1a9fff] is-active" : "")">
+                        @LanguageHelper.T("Information")
+                    </a>
+                    <div id="menuInfo" data-nav-menu class="steam-nav-dropdown absolute left-0 top-full z-50 hidden w-48 bg-[#3d4450] py-1.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                        <a asp-controller="Page" asp-action="About" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Giới thiệu</a>
+                        <a asp-controller="Page" asp-action="News" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Tin tức</a>
+                        <a asp-controller="Home" asp-action="Privacy" class="block px-3.5 py-1.5 text-[11px] font-medium text-[#dcdedf] hover:bg-[#dcdedf] hover:text-[#171d25]">Chính sách bảo mật</a>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+                <button class="steam-install-btn shrink-0 whitespace-nowrap">
+                    @SteamIconHelper.Icon("download", "h-3 w-3")
+                    <span class="hidden xl:inline">@LanguageHelper.T("DownloadLauncher")</span>
+                </button>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="relative">
+                        <button type="button" class="relative flex h-6 w-8 items-center justify-center rounded-sm bg-[#2a2f3a] text-[#c6d4df] hover:bg-[#3d4450] hover:text-white" data-nav-toggle="menuNotifications" aria-label="Thông báo">
+                            @SteamIconHelper.Icon("bell", "h-4 w-4")
+                            <span id="notificationBadge"
+                                  class="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-[#1a9fff] px-1 text-center text-[9px] font-bold leading-4 text-white @(unreadNotificationCount > 0 ? "" : "hidden")">
+                                @unreadNotificationCount
+                            </span>
+                        </button>
+                        <div id="menuNotifications" data-nav-menu class="absolute right-0 top-full z-50 hidden w-80 bg-[#3d4450] p-2.5 shadow-[0_0_12px_rgba(0,0,0,0.65)]">
+                            <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                                <p class="text-[11px] font-bold uppercase text-ice-blue">@LanguageHelper.T("Notifications")</p>
+                                @if (unreadNotificationCount > 0)
+                                {
+                                    <span class="rounded-sm bg-[#1a9fff]/20 px-1.5 py-0.5 text-[10px] font-bold text-ice-blue">@unreadNotificationCount mới</span>
+                                }
+                            </div>
+                            @if (recentNotifications.Count == 0)
+                            {
+                                <p class="py-3 text-center text-[11px] text-[#c6d4df]">Chưa có thông báo nào.</p>
+                            }
+                            else
+                            {
+                                <div class="max-h-72 divide-y divide-white/10 overflow-y-auto">
+                                    @foreach (var noti in recentNotifications)
+                                    {
+                                        var targetUrl = Url.Action("Open", "Notification", new { area = "", id = noti.Id }) ?? $"/Notification/Open/{noti.Id}";
+                                        <a href="@targetUrl" class="block px-1.5 py-2 transition-colors hover:bg-white/5">
+                                            <div class="flex items-start gap-2">
+                                                <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full @(noti.IsRead ? "bg-transparent" : "bg-[#1a9fff]")"></span>
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="truncate text-[11px] font-bold @(noti.IsRead ? "text-c6d4df" : "text-white")">@noti.Title</p>
+                                                    <p class="line-clamp-2 text-[10px] text-[#b8c6d1]">@noti.Content</p>
+                                                    <p class="mt-0.5 text-[9px] text-steel-muted">@noti.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</p>
+                                                </div>
+                                            </div>
+                                        </a>
+                                    }
+                                </div>
+                            }
+                            <a asp-controller="Notification" asp-action="Index" class="block border-t border-white/10 pt-2 text-center text-[11px] text-ice-blue hover:text-white">Xem tất cả</a>
+                        </div>
+                    </div>
+
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index"
+                           class="capsule-tag hidden shrink-0 items-center gap-1 whitespace-nowrap border-ice-blue text-ice-blue lg:flex"
+                           title="@LanguageHelper.T("AdminArea")">
+                            @SteamIconHelper.Icon("key", "h-3.5 w-3.5") @LanguageHelper.T("AdminArea")
+                        </a>
+                    }
+
+                    <a asp-controller="Home" asp-action="Profile"
+                       class="hidden shrink-0 items-center gap-2.5 whitespace-nowrap rounded-sm px-1.5 py-0.5 transition-colors hover:bg-white/5 sm:flex"
+                       title="@LanguageHelper.T("ProfileOrders")">
+                        <div class="hidden flex-col items-end justify-center gap-0.5 text-right leading-tight md:flex">
+                            <span class="max-w-[140px] truncate whitespace-nowrap text-[12px] font-medium text-c6d4df">@User.Identity?.Name</span>
+                            <span class="inline-flex items-center justify-end gap-1 whitespace-nowrap text-[11px] font-bold text-[#beee11]" title="@LanguageHelper.T("WalletBalance")">
+                                @SteamIconHelper.Icon("wallet", "h-3.5 w-3.5 shrink-0")
+                                <span>@Money(walletBalance)</span>
+                            </span>
+                        </div>
+                        <img src="https://picsum.photos/seed/avatar/48/48" alt="User" class="h-8 w-8 shrink-0 rounded-sm border border-slate-steel object-cover" />
+                    </a>
+
+                    <a asp-controller="Wallet" asp-action="TopUp"
+                       class="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-sm border border-[#4c6b22]/60 bg-[#4c6b22]/20 px-2 py-1 text-[10px] font-bold text-[#beee11] hover:bg-[#4c6b22]/40 sm:flex"
+                       title="Nạp tiền vào tài khoản">
+                        @SteamIconHelper.Icon("wallet", "h-3.5 w-3.5")
+                        <span class="hidden lg:inline">Nạp tiền</span>
+                    </a>
+                }
+                else
+                {
+                    <a asp-area="" asp-controller="Auth" asp-action="Login"
+                       class="shrink-0 whitespace-nowrap text-[11px] text-c6d4df hover:text-frost-white">
+                        @LanguageHelper.T("SignIn")
+                    </a>
+                }
+
+                <div class="relative">
+                    <button type="button"
+                            class="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-c6d4df hover:text-frost-white"
+                            data-nav-toggle="menuLanguage" title="@langTitle">
+                        <span class="hidden xl:inline">@LanguageHelper.T("Language")</span>
+                        <span class="xl:hidden">@(isVi ? "VI" : "EN")</span>
+                        @SteamIconHelper.Icon("chevron-down", "h-3 w-3")
+                    </button>
+                    <div id="menuLanguage" data-nav-menu class="absolute right-0 top-full z-50 hidden w-36 border border-slate-steel bg-store-panel p-1 shadow-lg">
+                        <form asp-controller="Home" asp-action="SetLanguage" method="post">
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                            <button type="submit" name="culture" value="vi-VN"
+                                    class="block w-full px-3 py-1.5 text-left text-[11px] hover:bg-slate-steel hover:text-white @(isVi ? "text-ice-blue" : "text-c6d4df")">
+                                Tiếng Việt
+                            </button>
+                        </form>
+                        <form asp-controller="Home" asp-action="SetLanguage" method="post">
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path@Context.Request.QueryString" />
+                            <button type="submit" name="culture" value="en-US"
+                                    class="block w-full px-3 py-1.5 text-left text-[11px] hover:bg-slate-steel hover:text-white @(isEn ? "text-ice-blue" : "text-c6d4df")">
+                                English
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <button id="menuToggle" class="text-frost-white md:hidden" aria-label="Mở menu">
+                    @SteamIconHelper.Icon("menu", "h-5 w-5")
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (isStoreNav || isChartsNav)
+    {
+    <div class="store-subnav">
+        <div class="site-container flex h-[38px] items-center gap-3">
+            <a asp-controller="Home" asp-action="Index" class="steam-subnav-link @(isStoreNav ? "is-active" : "")">Cửa hàng</a>
+            <a asp-controller="Home" asp-action="Index" asp-fragment="uu-dai-noel" class="steam-subnav-link">Ưu đãi đặc biệt</a>
+            <a asp-controller="Home" asp-action="Index" asp-fragment="danh-muc-game" class="steam-subnav-link">Bán chạy nhất</a>
+            <a asp-controller="TopCharts" asp-action="Index" class="steam-subnav-link @(isChartsNav ? "is-active" : "")">Top Charts</a>
+
+            <div id="searchWrapper" class="relative min-w-0 flex-1" data-free-label="@LanguageHelper.T("FreeToPlay")">
+                <form action="/Search" method="get" class="relative flex h-7 w-full" role="search" autocomplete="off">
+                    <input id="siteSearch" name="term" type="search" placeholder="@searchPlaceholder"
+                           value="@searchValue"
+                           class="h-full w-full rounded-l-sm bg-slate-steel/40 px-3 pr-7 text-xs text-frost-white placeholder:text-steel-muted outline-none focus:ring-1 focus:ring-ice-blue" />
+                    <button type="button" id="siteSearchClear" class="search-clear-btn hidden" aria-label="Xóa từ khóa">×</button>
+                    <button type="submit" class="steam-search-btn" aria-label="@LanguageHelper.T("SearchStore")">
+                        @SteamIconHelper.Icon("search", "h-3.5 w-3.5")
+                    </button>
+                </form>
+
+                <div id="searchDropdown" class="search-dropdown hidden">
+                    <div id="searchPopularBox">
+                        <p class="search-dropdown-title">Tìm kiếm phổ biến</p>
+                        <div class="search-pop-list">
+                            @foreach (var game in popularGames)
+                            {
+                                var price = game.EffectivePrice;
+                                var discount = game.EffectiveDiscountPercent;
+                                <a href="/Home/Detail/@(string.IsNullOrWhiteSpace(game.FrostyKey) ? game.Id.ToString() : game.FrostyKey)"
+                                   class="search-pop-row">
+                                    <img src="@(string.IsNullOrWhiteSpace(game.CoverImagePath) ? "/images/games/placeholder.jpg" : game.CoverImagePath)"
+                                         alt="@game.Title" class="search-pop-cover" />
+                                    <div class="search-pop-info">
+                                        <p class="search-pop-title">@game.Title</p>
+                                        <div class="search-pop-price">
+                                            @if (price <= 0)
+                                            {
+                                                <span class="search-pop-free">@LanguageHelper.T("FreeToPlay")</span>
+                                            }
+                                            else if (discount > 0)
+                                            {
+                                                <span class="search-pop-badge">-@discount%</span>
+                                                <span class="search-pop-old">@Money(game.Price)</span>
+                                                <span class="search-pop-new">@Money(price)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="search-pop-new">@Money(price)</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                    <div id="searchSuggestBox" class="hidden"></div>
+                </div>
+            </div>
+
+            <a asp-controller="Wishlist" asp-action="Index" class="flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-[#2a475e]/85 px-2.5 text-[11px] font-semibold text-c6d4df hover:bg-[#3d6a8d] hover:text-frost-white">
+                @SteamIconHelper.Icon("star", "h-3.5 w-3.5 text-ice-blue")
+                <span class="hidden sm:inline">@LanguageHelper.T("Wishlist")</span>
+                <span id="wishlistCount" class="rounded-sm bg-black/30 px-1.5 py-0.5 text-[10px] font-bold text-ice-blue">@wishlistCount</span>
+            </a>
+            <a asp-controller="Home" asp-action="Cart" class="flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-[#5c7e10]/90 px-2.5 text-[11px] font-semibold text-[#d2efa9] hover:bg-[#6fa720] hover:text-white">
+                @SteamIconHelper.Icon("cart", "h-3.5 w-3.5")
+                <span class="hidden sm:inline">@LanguageHelper.T("Cart")</span>
+                <span id="cartCount" class="rounded-sm bg-black/30 px-1.5 py-0.5 text-[10px] font-bold text-white">@cartCount</span>
+            </a>
+        </div>
+    </div>
+    }
+
+    <nav id="mobileNav" class="hidden bg-store-panel px-4 py-3 md:hidden">
+        <p class="py-1 text-[10px] font-bold uppercase text-ice-blue">@LanguageHelper.T("Store")</p>
+        <a asp-controller="Home" asp-action="Index" class="block py-1.5 text-sm text-frost-white">@LanguageHelper.T("Home")</a>
+        <a asp-controller="Wishlist" asp-action="Index" class="block py-1.5 text-sm text-c6d4df">Wishlist</a>
+        <a asp-controller="Home" asp-action="Cart" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("Cart")</a>
+        <a asp-area="" asp-controller="Library" asp-action="Index" class="block py-1.5 text-sm text-c6d4df">Library</a>
+        <a asp-controller="Page" asp-action="News" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("News")</a>
+        <a asp-controller="Page" asp-action="About" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("About")</a>
+        <p class="py-1 pt-3 text-[10px] font-bold uppercase text-ice-blue">COMMUNITY</p>
+        <a asp-controller="Page" asp-action="News" class="block py-1.5 text-sm text-c6d4df">Tin tức &amp; cập nhật</a>
+        <a asp-controller="Home" asp-action="Index" asp-fragment="danh-gia" class="block py-1.5 text-sm text-c6d4df">Đánh giá cộng đồng</a>
+        <p class="py-1 pt-3 text-[10px] font-bold uppercase text-ice-blue">SUPPORT</p>
+        <a asp-controller="Home" asp-action="TrackOrder" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("TrackOrder")</a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a asp-controller="Home" asp-action="PointsShop" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("PointsShop")</a>
+        }
+        <a asp-controller="Home" asp-action="Support" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("SupportRefund")</a>
+        <a asp-controller="Home" asp-action="Support" class="block py-1.5 text-sm text-c6d4df">@LanguageHelper.T("SupportOther")</a>
+        <a asp-controller="Wallet" asp-action="TopUp" class="block py-1.5 text-sm text-[#beee11]">Nạp tiền</a>
+        <a asp-controller="Home" asp-action="Profile" class="block py-1.5 pt-3 text-sm text-c6d4df">@LanguageHelper.T("ViewProfile")</a>
+    </nav>
+</header>

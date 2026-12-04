@@ -1,0 +1,458 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Library.LibraryViewModel
+
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Thư viện của tôi";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var highlights = Model.Items.Take(4).ToList();
+    var recent = Model.Items.FirstOrDefault();
+
+    string Cover(Main.Models.ViewModels.Library.LibraryItemViewModel item) =>
+        string.IsNullOrWhiteSpace(item.CoverImagePath) ? "/images/games/placeholder.jpg" : item.CoverImagePath!;
+
+    string Money(decimal value) => value.ToString("N0", vi) + "₫";
+}
+
+@section Styles {
+    <style>
+        .library-shell {
+            display: grid;
+            grid-template-columns: 230px minmax(0, 1fr);
+            gap: 1.15rem;
+            align-items: start;
+        }
+
+        .library-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+            gap: .75rem;
+        }
+
+        .library-poster {
+            aspect-ratio: 16 / 9;
+            overflow: hidden;
+            border-radius: 3px;
+            background: #101822;
+        }
+
+        .library-poster img,
+        .library-recent-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform .25s, filter .25s;
+        }
+
+        .library-poster:hover img,
+        .library-recent-cover:hover img {
+            transform: scale(1.035);
+            filter: brightness(1.08);
+        }
+
+        .library-play-overlay {
+            opacity: 0;
+            transition: opacity .2s;
+        }
+
+        .library-recent-play {
+            align-self: center;
+        }
+
+        .library-group-title {
+            white-space: nowrap;
+        }
+
+        .library-recent-cover:hover .library-play-overlay {
+            opacity: 1;
+        }
+
+        .library-recent-cover {
+            width: 300px;
+            flex: 0 0 300px;
+            aspect-ratio: 16 / 10;
+            overflow: hidden;
+            border-radius: 4px;
+            position: relative;
+            background: #101822;
+        }
+
+        .library-fav.is-fav {
+            color: #beee11;
+        }
+
+        .library-side-list a {
+            display: flex;
+            align-items: center;
+            gap: .45rem;
+            min-width: 0;
+            padding: .25rem .3rem;
+            border-radius: 3px;
+            color: #c6d4df;
+            font-size: .72rem;
+        }
+
+        .library-side-list a:hover {
+            color: #fff;
+            background: #2a475e;
+        }
+
+        .library-side-list img {
+            width: 22px;
+            height: 22px;
+            border-radius: 2px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        @@media (max-width: 900px) {
+            .library-shell {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+
+        @@media (max-width: 640px) {
+            .library-recent-cover {
+                width: 100%;
+                flex-basis: auto;
+            }
+        }
+    </style>
+}
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <div class="library-shell">
+        <aside class="rounded-sm border border-white/10 bg-[#171d25]/95 p-3 shadow-lg">
+            <button type="button" id="libraryHomeBtn"
+                    class="flex w-full items-center gap-2 rounded-sm bg-[#2a3f5a] px-2.5 py-2 text-left text-xs font-bold text-white hover:bg-[#365173]">
+                @SteamIconHelper.Icon("gamepad", "h-4 w-4 text-ice-blue") Home
+            </button>
+
+            <label class="mt-3 block">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-steel-muted">Games</span>
+                <span class="mt-1 flex items-center gap-2 rounded-sm border border-slate-steel bg-[#101822] px-2 py-1.5">
+                    @SteamIconHelper.Icon("search", "h-3.5 w-3.5 shrink-0 text-steel-muted")
+                    <input id="librarySearch" type="search" placeholder="Tìm game..."
+                           class="min-w-0 flex-1 bg-transparent text-xs text-frost-white outline-none placeholder:text-steel-muted" />
+                </span>
+            </label>
+
+            <div class="mt-3 border-t border-slate-steel/50 pt-2">
+                <button type="button" data-collapse-target="favListWrap"
+                        class="flex w-full items-center gap-1 text-left text-[10px] font-bold uppercase tracking-wider text-c6d4df hover:text-white">
+                    <span class="library-sidebar-caret text-ice-blue">▾</span>
+                    <span>Yêu thích</span>
+                    <span class="text-steel-muted">(<span id="favCount">0</span>)</span>
+                </button>
+                <div id="favListWrap" class="mt-1">
+                    <p id="favEmptyNote" class="px-1 py-1 text-[10px] text-steel-muted">Nhấn ★ trên game để thêm yêu thích.</p>
+                    <ul id="favGameList" class="library-side-list hidden"></ul>
+                </div>
+            </div>
+
+            <div class="mt-2 border-t border-slate-steel/50 pt-2">
+                <button type="button" data-collapse-target="allListWrap"
+                        class="library-group-title flex w-full items-center gap-1 text-left text-[10px] font-bold uppercase tracking-wider text-c6d4df hover:text-white">
+                    <span class="library-sidebar-caret text-ice-blue">▾</span>
+                    <span>Chưa phân loại</span>
+                    <span class="text-steel-muted">(@Model.TotalGames)</span>
+                </button>
+                <div id="allListWrap" class="mt-1">
+                    @if (Model.Items.Count == 0)
+                    {
+                        <p class="px-1 py-1 text-[10px] text-steel-muted">Chưa có game nào.</p>
+                    }
+                    else
+                    {
+                        <ul class="library-side-list">
+                            @foreach (var item in Model.Items)
+                            {
+                                <li>
+                                    <a href="#game-@item.GameId" data-library-jump="@item.Title">
+                                        <img src="@Cover(item)" alt="" />
+                                        <span class="truncate">@item.Title</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+
+            <div class="mt-3 flex items-center gap-1.5 border-t border-slate-steel/50 pt-2 text-[10px] text-steel-muted">
+                @SteamIconHelper.Icon("check-circle", "h-3.5 w-3.5 text-[#beee11]")
+                @Model.TotalGames game đã sở hữu
+            </div>
+        </aside>
+
+        <div class="min-w-0">
+            @if (Model.Items.Count == 0)
+            {
+                <section class="rounded-sm border border-white/10 bg-gradient-to-b from-[#202d3d] to-[#16202d] p-10 text-center shadow-lg">
+                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#66c0f4]/30 bg-[#171d25] text-ice-blue">
+                        @SteamIconHelper.Icon("gamepad", "h-7 w-7")
+                    </div>
+                    <h1 class="mt-4 text-base font-bold text-white">Thư viện của bạn đang trống</h1>
+                    <p class="mx-auto mt-1.5 max-w-md text-xs text-c6d4df">
+                        Khám phá cửa hàng để sở hữu những tựa game đầu tiên. Game sau khi thanh toán sẽ xuất hiện ngay tại đây.
+                    </p>
+                    <a asp-area="" asp-controller="Home" asp-action="Index"
+                       class="btn-primary mt-5 inline-flex items-center gap-2 px-5 py-2 text-xs">
+                        @SteamIconHelper.Icon("cart", "h-4 w-4")
+                        <span>Khám phá Store</span>
+                    </a>
+                </section>
+            }
+            else
+            {
+                @if (highlights.Count > 0)
+                {
+                    <section>
+                        <div class="steam-carousel-head">
+                            <div>
+                                <h2 class="steam-carousel-title">What's New</h2>
+                                <p class="steam-carousel-desc">Cập nhật từ thư viện của bạn</p>
+                            </div>
+                        </div>
+                        <div class="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                            @foreach (var item in highlights)
+                            {
+                                <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.GameKey"
+                                   class="steam-card group block overflow-hidden">
+                                    <span class="relative block aspect-video overflow-hidden bg-[#101822]">
+                                        <img src="@Cover(item)" alt="@item.Title" loading="lazy" class="h-full w-full object-cover" />
+                                        <span class="absolute left-1.5 top-1.5 rounded-sm bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-c6d4df">
+                                            @item.PurchasedAt.ToString("dd/MM")
+                                        </span>
+                                    </span>
+                                    <span class="block p-2">
+                                        <span class="block truncate text-[11px] font-bold text-white group-hover:text-ice-blue">@item.Title</span>
+                                        <span class="mt-0.5 block truncate text-[9px] text-steel-muted">Đã sở hữu · @item.GenresText</span>
+                                    </span>
+                                </a>
+                            }
+                        </div>
+                        <a asp-controller="Home" asp-action="Index"
+                           class="mt-3 flex items-center justify-center gap-1.5 border-y border-white/10 py-1.5 text-[11px] text-steel-muted hover:border-ice-blue/40 hover:text-white">
+                            @SteamIconHelper.Icon("plus", "h-3 w-3") Khám phá thêm game
+                        </a>
+                    </section>
+                }
+
+                @if (recent is not null)
+                {
+                    <section class="mt-5">
+                        <div class="steam-carousel-head">
+                            <div>
+                                <h2 class="steam-carousel-title">Recent Games</h2>
+                                <p class="steam-carousel-desc">Chơi gần đây</p>
+                            </div>
+                        </div>
+                        <article class="mt-2 flex flex-col gap-3 rounded-sm border border-white/10 bg-gradient-to-r from-[#223447] to-[#16202d] p-3 shadow-md sm:flex-row sm:items-center">
+                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@recent.GameKey" class="library-recent-cover">
+                                <img src="@Cover(recent)" alt="@recent.Title" />
+                                <span class="library-play-overlay absolute inset-0 flex items-center justify-center bg-black/20">
+                                    <span class="flex h-10 w-10 items-center justify-center rounded-full bg-black/70 text-white">
+                                        @SteamIconHelper.Icon("play", "h-5 w-5")
+                                    </span>
+                                </span>
+                            </a>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-base font-black text-white">@recent.Title</p>
+                                <p class="mt-0.5 truncate text-[11px] text-steel-muted">@recent.GenresText</p>
+                                <div class="mt-3 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-3">
+                                    <div>
+                                        <p class="uppercase tracking-wider text-steel-muted">Ngày mua</p>
+                                        <p class="mt-0.5 font-bold text-c6d4df">@recent.PurchasedAt.ToString("dd/MM/yyyy")</p>
+                                    </div>
+                                    <div>
+                                        <p class="uppercase tracking-wider text-steel-muted">Thư viện</p>
+                                        <p class="mt-0.5 font-bold text-[#beee11]">Đã sở hữu</p>
+                                    </div>
+                                    <div>
+                                        <p class="uppercase tracking-wider text-steel-muted">Giá mua</p>
+                                        <p class="mt-0.5 font-bold text-c6d4df">@Money(recent.PurchasePrice)</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@recent.GameKey"
+                               class="btn-primary library-recent-play shrink-0 px-4 py-2 text-xs">
+                                @SteamIconHelper.Icon("play", "h-3.5 w-3.5") Chơi ngay
+                            </a>
+                        </article>
+                    </section>
+                }
+
+                <section class="mt-4">
+                    <div class="steam-carousel-head">
+                        <div>
+                            <h2 class="steam-carousel-title">All Games (<span id="libraryCount">@Model.TotalGames</span>)</h2>
+                            <p class="steam-carousel-desc">Toàn bộ thư viện của bạn</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-[9px] font-bold uppercase tracking-wider text-steel-muted" for="librarySort">Sắp xếp</label>
+                            <select id="librarySort" class="rounded-sm border border-slate-steel bg-[#101822] px-2 py-1 text-[10px] text-c6d4df outline-none">
+                                <option value="az">Alphabetical</option>
+                                <option value="recent">Mới mua</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="library-grid mt-2" id="libraryGrid">
+                        @foreach (var item in Model.Items)
+                        {
+                            <div class="library-game-item" id="game-@item.GameId"
+                                 data-game-id="@item.GameId" data-title="@item.Title" data-cover="@Cover(item)" data-date="@item.PurchasedAt.ToString("o")">
+                                <article class="group rounded-sm border border-white/10 bg-[#16202d] p-1.5 transition-colors hover:border-[#66c0f4]">
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.GameKey" class="library-poster block">
+                                        <img src="@Cover(item)" alt="@item.Title" loading="lazy" />
+                                    </a>
+                                    <div class="mt-1.5 flex items-center gap-1 px-0.5">
+                                        <a asp-controller="Home" asp-action="Detail" asp-route-id="@item.GameKey"
+                                           class="min-w-0 flex-1 truncate text-[11px] font-bold text-c6d4df hover:text-white" title="@item.Title">
+                                            @item.Title
+                                        </a>
+                                        <button type="button" class="library-fav shrink-0 text-steel-muted hover:text-[#beee11]" title="Yêu thích" data-fav-toggle="@item.GameId">
+                                            @SteamIconHelper.Icon("star", "h-3.5 w-3.5")
+                                        </button>
+                                        <span class="shrink-0 text-[#beee11]" title="Đã sở hữu">
+                                            @SteamIconHelper.Icon("check-circle", "h-3.5 w-3.5")
+                                        </span>
+                                    </div>
+                                </article>
+                            </div>
+                        }
+                    </div>
+
+                    <div id="libraryNoResults" class="frost-card mt-3 hidden bg-store-panel p-8 text-center">
+                        @SteamIconHelper.Icon("search", "mx-auto h-6 w-6 text-steel-muted")
+                        <p class="mt-2 text-xs text-steel-muted">Không tìm thấy game phù hợp.</p>
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        (function () {
+            var search = document.getElementById('librarySearch');
+            var sort = document.getElementById('librarySort');
+            var grid = document.getElementById('libraryGrid');
+            var countLabel = document.getElementById('libraryCount');
+            var empty = document.getElementById('libraryNoResults');
+            if (!grid) return;
+
+            var items = Array.prototype.slice.call(grid.querySelectorAll('.library-game-item'));
+
+            function applyFilter() {
+                var q = (search ? search.value : '').trim().toLowerCase();
+                var shown = 0;
+
+                items.forEach(function (item) {
+                    var match = !q || (item.dataset.title || '').toLowerCase().indexOf(q) !== -1;
+                    item.classList.toggle('hidden', !match);
+                    if (match) shown++;
+                });
+
+                if (countLabel) countLabel.textContent = shown;
+                if (empty) empty.classList.toggle('hidden', shown !== 0);
+            }
+
+            function applySort() {
+                var mode = sort ? sort.value : 'az';
+                items.sort(function (a, b) {
+                    if (mode === 'az') {
+                        return (a.dataset.title || '').localeCompare(b.dataset.title || '', 'vi');
+                    }
+                    return (b.dataset.date || '').localeCompare(a.dataset.date || '');
+                });
+                items.forEach(function (item) { grid.appendChild(item); });
+            }
+
+            if (search) search.addEventListener('input', applyFilter);
+            if (sort) sort.addEventListener('change', applySort);
+
+            document.querySelectorAll('[data-library-jump]').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    if (search) {
+                        search.value = link.dataset.libraryJump || '';
+                        applyFilter();
+                    }
+                });
+            });
+
+            var homeBtn = document.getElementById('libraryHomeBtn');
+            if (homeBtn) {
+                homeBtn.addEventListener('click', function () {
+                    if (search) search.value = '';
+                    applyFilter();
+                });
+            }
+
+            document.querySelectorAll('[data-collapse-target]').forEach(function (header) {
+                header.addEventListener('click', function () {
+                    var target = document.getElementById(header.dataset.collapseTarget);
+                    var caret = header.querySelector('.library-sidebar-caret');
+                    if (!target) return;
+                    var hidden = target.classList.toggle('hidden');
+                    if (caret) caret.textContent = hidden ? '▸' : '▾';
+                });
+            });
+
+            var favKey = 'frosty:library:favs';
+            var favSet = new Set(JSON.parse(localStorage.getItem(favKey) || '[]'));
+            var favCountEl = document.getElementById('favCount');
+            var favEmptyNote = document.getElementById('favEmptyNote');
+            var favGameList = document.getElementById('favGameList');
+
+            function renderFavorites() {
+                if (favCountEl) favCountEl.textContent = favSet.size;
+                if (favEmptyNote) favEmptyNote.classList.toggle('hidden', favSet.size > 0);
+                if (favGameList) {
+                    favGameList.classList.toggle('hidden', favSet.size === 0);
+                    favGameList.innerHTML = '';
+                }
+
+                items.forEach(function (item) {
+                    var id = String(item.dataset.gameId);
+                    var isFav = favSet.has(id);
+                    var btn = item.querySelector('[data-fav-toggle]');
+                    if (btn) btn.classList.toggle('is-fav', isFav);
+
+                    if (isFav && favGameList) {
+                        var li = document.createElement('li');
+                        var a = document.createElement('a');
+                        a.href = '#game-' + id;
+                        a.innerHTML = '<img src="' + (item.dataset.cover || '') + '" alt="" /><span class="truncate"></span>';
+                        a.querySelector('span').textContent = item.dataset.title || '';
+                        a.addEventListener('click', function () {
+                            if (search) {
+                                search.value = item.dataset.title || '';
+                                applyFilter();
+                            }
+                        });
+                        li.appendChild(a);
+                        favGameList.appendChild(li);
+                    }
+                });
+            }
+
+            document.querySelectorAll('[data-fav-toggle]').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    var id = String(btn.dataset.favToggle);
+                    if (favSet.has(id)) favSet.delete(id);
+                    else favSet.add(id);
+                    localStorage.setItem(favKey, JSON.stringify(Array.from(favSet)));
+                    renderFavorites();
+                });
+            });
+
+            renderFavorites();
+            applySort();
+        })();
+    </script>
+}

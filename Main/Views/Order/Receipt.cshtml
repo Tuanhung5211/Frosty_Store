@@ -1,0 +1,145 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Order.OrderReceiptViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = $"Hóa đơn {Model.OrderCode}";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("N0", vi) + "đ";
+    var statusClass = Model.IsRefunded
+        ? "border-red-500/50 bg-red-950/40 text-red-200"
+        : Model.IsCompleted
+            ? "border-[#4c6b22]/60 bg-[#4c6b22]/25 text-[#beee11]"
+            : "border-amber-500/50 bg-amber-950/40 text-amber-200";
+    var statusText = Model.IsRefunded ? "Đã hủy / hoàn tiền"
+        : Model.IsCompleted ? "Đã thanh toán" : "Chờ thanh toán";
+}
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <nav class="mb-3 text-[11px] text-steel-muted" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index" class="hover:text-ice-blue">Cửa hàng</a>
+        <span class="mx-1">›</span>
+        <a asp-controller="Order" asp-action="History" class="hover:text-ice-blue">Lịch sử đơn hàng</a>
+        <span class="mx-1">›</span>
+        <span class="text-c6d4df">@Model.OrderCode</span>
+    </nav>
+
+    <div class="mx-auto max-w-4xl">
+        <div class="rounded-sm border border-[#2a475e]/70 bg-[#16202d] shadow-xl">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 p-5">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-steel-muted">Frosty Store</p>
+                    <h1 class="mt-1 text-2xl font-black text-frost-white">Hóa đơn mua hàng</h1>
+                    <p class="mt-1 font-mono text-sm text-ice-blue">@Model.OrderCode</p>
+                </div>
+                <div class="flex flex-col items-end gap-2">
+                    <span class="rounded-sm border px-3 py-1 text-[11px] font-bold @statusClass">@statusText</span>
+                    <button type="button" onclick="window.print()" class="no-print btn-secondary px-3 py-1.5 text-[11px]">
+                        In hóa đơn
+                    </button>
+                </div>
+            </div>
+
+            @if (Model.IsRefunded)
+            {
+                <div class="border-b border-red-800/40 bg-red-950/30 px-5 py-3 text-[11px] text-red-200">
+                    Đơn hàng đã được hủy/hoàn tiền@(Model.RefundedAt.HasValue ? $" lúc {Model.RefundedAt.Value.ToLocalTime():dd/MM/yyyy HH:mm}" : "").
+                    Game key đã bị thu hồi khỏi thư viện và điểm thưởng của đơn đã được trừ lại.
+                </div>
+            }
+
+            <div class="grid gap-4 border-b border-white/10 p-5 text-[12px] sm:grid-cols-2">
+                <div class="space-y-1.5">
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Khách hàng</span><span class="text-c6d4df">@Model.CustomerName</span></p>
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Email</span><span class="text-c6d4df">@Model.CustomerEmail</span></p>
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Phương thức</span><span class="text-c6d4df">@Model.PaymentMethodLabel</span></p>
+                </div>
+                <div class="space-y-1.5">
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Ngày tạo</span><span class="text-c6d4df">@Model.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span></p>
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Thanh toán</span><span class="text-c6d4df">@(Model.PaidAt.HasValue ? Model.PaidAt.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm") : "—")</span></p>
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Điều khoản</span><span class="text-c6d4df">@(Model.TermsAcceptedAt.HasValue ? $"Đã đồng ý {Model.TermsAcceptedAt.Value.ToLocalTime():dd/MM/yyyy HH:mm}" : "—")</span></p>
+                    <p class="flex justify-between gap-4"><span class="text-steel-muted">Trạng thái</span><span class="text-c6d4df">@Model.Status</span></p>
+                </div>
+            </div>
+
+            <div class="p-5">
+                <table class="w-full text-left text-[12px]">
+                    <thead class="text-[10px] uppercase tracking-wider text-steel-muted">
+                        <tr class="border-b border-white/10">
+                            <th class="pb-2">Game</th>
+                            <th class="pb-2 text-center">SL</th>
+                            <th class="pb-2 text-right">Đơn giá</th>
+                            <th class="pb-2 text-right">Thành tiền</th>
+                            <th class="pb-2 pl-3">Game Key</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr class="border-b border-white/5 align-top">
+                                <td class="py-3 pr-3 font-bold text-frost-white">@item.GameTitle</td>
+                                <td class="py-3 text-center text-c6d4df">@item.Quantity</td>
+                                <td class="py-3 text-right text-c6d4df">@Money(item.UnitPrice)</td>
+                                <td class="py-3 text-right font-bold text-[#beee11]">@Money(item.LineTotal)</td>
+                                <td class="py-3 pl-3">
+                                    @if (item.Keys.Count == 0)
+                                    {
+                                        <span class="text-steel-muted">—</span>
+                                    }
+                                    else
+                                    {
+                                        foreach (var key in item.Keys)
+                                        {
+                                            <span class="mb-1 block font-mono text-[11px] @(key.IsActive ? "text-ice-blue" : "text-red-300 line-through")">
+                                                @key.Key
+                                                @if (!key.IsActive)
+                                                {
+                                                    <span class="ml-1 text-[9px] uppercase">(thu hồi)</span>
+                                                }
+                                            </span>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <div class="mt-4 ml-auto max-w-sm space-y-2 text-[12px]">
+                    <div class="flex justify-between text-steel-muted"><span>Tổng tiền hàng</span><span class="text-c6d4df">@Money(Model.TotalAmount)</span></div>
+                    @if (Model.WalletAmount > 0)
+                    {
+                        <div class="flex justify-between text-steel-muted"><span>Trừ từ ví Frosty</span><span class="text-[#beee11]">-@Money(Model.WalletAmount)</span></div>
+                    }
+                    @if (Model.QrAmount > 0)
+                    {
+                        <div class="flex justify-between text-steel-muted"><span>Thanh toán VietQR</span><span class="text-c6d4df">@Money(Model.QrAmount)</span></div>
+                    }
+                    <div class="flex justify-between border-t border-white/10 pt-2 text-sm font-bold text-white">
+                        <span>Tổng cộng</span><span class="text-[#beee11]">@Money(Model.TotalAmount)</span>
+                    </div>
+                    <div class="flex justify-between rounded-sm bg-[#2a4a66] px-3 py-2 text-[11px] text-white">
+                        <span>Điểm thưởng nhận được</span>
+                        <span class="font-bold">@Model.RewardPoints.ToString("N0", vi) Frosty Points</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="no-print flex flex-wrap items-center justify-between gap-2 border-t border-white/10 p-5">
+                <a asp-controller="Order" asp-action="History" class="btn-secondary px-4 py-2 text-[11px]">← Lịch sử đơn hàng</a>
+                <div class="flex gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="btn-secondary px-4 py-2 text-[11px]">Tiếp tục mua</a>
+                    <a asp-controller="Library" asp-action="Index" class="btn-primary px-4 py-2 text-[11px]">Vào thư viện</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<style>
+    @@media print {
+        header, footer, nav, .no-print { display: none !important; }
+        body { background: #fff !important; }
+        main { padding: 0 !important; }
+        .rounded-sm { box-shadow: none !important; }
+    }
+</style>

@@ -1,0 +1,214 @@
+@using System.Globalization
+@using System.Text.Json
+@model List<Main.Models.Entities.Wishlist>
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Danh sách yêu thích";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value <= 0 ? "Free To Play" : value.ToString("N0", vi) + "đ";
+    string Cover(Main.Models.Entities.Game game) =>
+        string.IsNullOrWhiteSpace(game.CoverImagePath) ? "/images/games/placeholder.jpg" : game.CoverImagePath!;
+    string DetailKey(Main.Models.Entities.Game game) => game.FrostyKey ?? game.Id.ToString();
+    var onSaleCount = Model.Count(w => w.Game.EffectiveDiscountPercent > 0);
+}
+
+<main class="site-container relative z-10 pb-14 pt-4">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-slate-steel/50 pb-4">
+        <div>
+            <p class="section-kicker">@LanguageHelper.T("SavedForLater")</p>
+            <h1 class="font-display text-2xl font-black uppercase tracking-wide text-frost-white">@LanguageHelper.T("MyWishlist")</h1>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn-secondary px-3 py-1.5 text-[11px]">← Tiếp tục mua sắm</a>
+    </div>
+
+    @if (Model.Count == 0)
+    {
+        <div class="frost-card bg-store-panel p-10 text-center">
+            <i class="bi bi-heart text-3xl text-[#ff6b6b]"></i>
+            <p class="mt-3 text-sm font-bold text-frost-white">Danh sách yêu thích đang trống</p>
+            <p class="mt-1 text-xs text-steel-muted">Hãy khám phá cửa hàng và thêm game bạn muốn mua sau.</p>
+            <a asp-controller="Home" asp-action="Index" class="btn-primary mt-4 inline-block px-4 py-2 text-xs">
+                Vào Store
+            </a>
+        </div>
+    }
+    else
+    {
+        <!-- Thanh lọc Steam Wishlist -->
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-c6d4df">@Model.Count ITEMS</span>
+                <span class="text-steel-muted">|</span>
+                <button type="button" class="wishlist-filter-btn rounded-sm bg-[#2a475e] px-2.5 py-1 font-semibold text-white" data-filter="all">
+                    All (@Model.Count)
+                </button>
+                <button type="button" class="wishlist-filter-btn rounded-sm bg-[#16202d] px-2.5 py-1 text-c6d4df hover:bg-[#2a475e] hover:text-white" data-filter="sale">
+                    On Sale (@onSaleCount)
+                </button>
+            </div>
+            <input id="wishlistSearch" type="search" placeholder="Filter by name..."
+                   class="w-full rounded-sm border border-[#2a475e] bg-[#101822] px-3 py-1.5 text-xs text-frost-white placeholder:text-steel-muted outline-none focus:border-ice-blue sm:w-64" />
+        </div>
+
+        <div id="wishlistRows" class="space-y-2.5">
+            @for (var i = 0; i < Model.Count; i++)
+            {
+                var item = Model[i];
+                var game = item.Game;
+                var price = game.EffectivePrice;
+                var discount = game.EffectiveDiscountPercent;
+                var tags = new List<string>();
+                try
+                {
+                    tags = JsonSerializer.Deserialize<List<string>>(game.CapsuleTagsJson ?? "[]") ?? new List<string>();
+                }
+                catch { }
+                var releaseText = string.IsNullOrWhiteSpace(game.ReleaseDate)
+                    ? "AVAILABLE NOW"
+                    : game.ReleaseDate.ToUpperInvariant();
+
+                <article class="wishlist-row flex flex-col gap-3 rounded-sm border border-[#2a475e]/70 bg-[#203345]/85 p-3 transition-colors hover:border-[#66c0f4]/50 md:flex-row md:items-stretch"
+                         data-title="@game.Title.ToLowerInvariant()"
+                         data-sale="@(discount > 0 ? "1" : "0")">
+                    <!-- Cột số thứ tự & mũi tên sắp xếp -->
+                    <div class="hidden w-7 shrink-0 flex-col items-center justify-between border-r border-white/10 pr-2 text-steel-muted md:flex">
+                        <div class="flex flex-col items-center gap-0.5 pt-1">
+                            <button type="button" class="wishlist-move-up leading-none hover:text-white" title="Lên">▲</button>
+                            <button type="button" class="wishlist-move-down leading-none hover:text-white" title="Xuống">▼</button>
+                        </div>
+                        <span class="wishlist-rank pb-1 font-mono text-[11px]">@(i + 1)</span>
+                    </div>
+
+                    <!-- Ảnh bìa 460x215 chuẩn Steam -->
+                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@DetailKey(game)"
+                       class="block w-full shrink-0 overflow-hidden rounded-sm bg-[#101822] md:w-[230px]">
+                        <img src="@Cover(game)" alt="@game.Title" class="aspect-[460/215] h-full w-full object-cover" loading="lazy" />
+                    </a>
+
+                    <!-- Thông tin game ở giữa -->
+                    <div class="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+                        <div>
+                            <a asp-controller="Home" asp-action="Detail" asp-route-id="@DetailKey(game)"
+                               class="block truncate text-base font-bold text-white hover:text-ice-blue sm:text-lg" title="@game.Title">
+                                @game.Title
+                            </a>
+                            <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] uppercase tracking-wide text-[#8f98a0]">
+                                <span>RELEASE DATE: <strong class="font-semibold text-c6d4df">@releaseText</strong></span>
+                                <span>REVIEWS: <strong class="font-semibold text-[#66c0f4]">VERY POSITIVE</strong></span>
+                            </div>
+                        </div>
+
+                        @if (tags.Count > 0)
+                        {
+                            <div class="mt-2.5 flex flex-wrap items-center gap-1">
+                                <span class="mr-1 text-[10px] uppercase text-[#8f98a0]">USER TAGS:</span>
+                                @foreach (var tag in tags.Take(5))
+                                {
+                                    <span class="rounded-sm bg-[#16202d] px-2 py-0.5 text-[10px] text-c6d4df">@tag</span>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Cột hành động bên phải -->
+                    <div class="flex shrink-0 flex-row items-center justify-between gap-3 md:flex-col md:items-end md:justify-between">
+                        <div class="flex items-center gap-2 text-[10px] text-[#8f98a0]">
+                            <span>Added on @item.AddedAt.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                            <form asp-controller="Wishlist" asp-action="Remove" method="post" class="inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="gameId" value="@game.Id" />
+                                <button type="submit" class="text-[#8f98a0] underline hover:text-red-400" title="Xóa khỏi yêu thích">
+                                    ✕ remove
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="flex items-center overflow-hidden rounded-sm bg-[#101822]/90 p-1">
+                            @if (discount > 0)
+                            {
+                                <span class="bg-[#4c6b22] px-2 py-1.5 text-xs font-extrabold text-[#beee11]">-@discount%</span>
+                                <div class="px-2 text-right leading-tight">
+                                    <p class="text-[10px] text-[#738895] line-through">@Money(game.Price)</p>
+                                    <p class="text-xs font-bold text-[#beee11]">@Money(price)</p>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="px-3 py-1.5 text-xs font-bold text-c6d4df">@Money(price)</span>
+                            }
+                            <button type="button" class="btn-primary rounded-sm px-3.5 py-1.5 text-xs font-semibold"
+                                    data-cart-add data-game-id="@game.Id"
+                                    data-title="@game.Title" data-image="@Cover(game)"
+                                    data-price="@game.EffectivePrice.ToString("0", CultureInfo.InvariantCulture)">
+                                @LanguageHelper.T("AddToCart")
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</main>
+
+@section Scripts {
+    <script>
+        (function () {
+            const container = document.getElementById('wishlistRows');
+            if (!container) return;
+
+            const search = document.getElementById('wishlistSearch');
+            const filterBtns = document.querySelectorAll('.wishlist-filter-btn');
+            let activeFilter = 'all';
+
+            function applyFilters() {
+                const q = (search?.value || '').trim().toLowerCase();
+                container.querySelectorAll('.wishlist-row').forEach(row => {
+                    const title = row.dataset.title || '';
+                    const isSale = row.dataset.sale === '1';
+                    const matchQuery = !q || title.includes(q);
+                    const matchFilter = activeFilter === 'all' || (activeFilter === 'sale' && isSale);
+                    row.classList.toggle('hidden', !(matchQuery && matchFilter));
+                });
+            }
+
+            function refreshRanks() {
+                container.querySelectorAll('.wishlist-row').forEach((row, idx) => {
+                    const rank = row.querySelector('.wishlist-rank');
+                    if (rank) rank.textContent = String(idx + 1);
+                });
+            }
+
+            search?.addEventListener('input', applyFilters);
+
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeFilter = btn.dataset.filter || 'all';
+                    filterBtns.forEach(b => {
+                        const isActive = b === btn;
+                        b.classList.toggle('bg-[#2a475e]', isActive);
+                        b.classList.toggle('text-white', isActive);
+                        b.classList.toggle('font-semibold', isActive);
+                        b.classList.toggle('bg-[#16202d]', !isActive);
+                        b.classList.toggle('text-c6d4df', !isActive);
+                    });
+                    applyFilters();
+                });
+            });
+
+            container.addEventListener('click', e => {
+                const up = e.target.closest('.wishlist-move-up');
+                const down = e.target.closest('.wishlist-move-down');
+                if (!up && !down) return;
+                const row = e.target.closest('.wishlist-row');
+                if (!row) return;
+                if (up && row.previousElementSibling) {
+                    container.insertBefore(row, row.previousElementSibling);
+                    refreshRanks();
+                } else if (down && row.nextElementSibling) {
+                    container.insertBefore(row.nextElementSibling, row);
+                    refreshRanks();
+                }
+            });
+        })();
+    </script>
+}

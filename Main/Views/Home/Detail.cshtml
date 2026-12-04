@@ -1,0 +1,1107 @@
+@model FrostyStore.Models.DetailGameViewModel
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = Model.Title;
+    var uiLocale = CultureInfo.CurrentUICulture.Name.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
+    ViewData["ReviewGameId"] = Model.Id;
+    string Money(decimal v) => v.ToString("N0").Replace(",", ".") + "đ";
+    var isHlsTrailer = !string.IsNullOrWhiteSpace(Model.TrailerVideoUrl)
+        && Model.TrailerVideoUrl.Contains(".m3u8", StringComparison.OrdinalIgnoreCase);
+    var hiddenTags = Model.CapsuleTags.Skip(6).ToList();
+}
+
+
+        <main class="site-container steam-detail relative z-10 pb-14">
+
+            <!-- 1. Breadcrumb & title -->
+            <nav class="pt-5 text-[11px] text-steel-muted" aria-label="Breadcrumb">
+                <a asp-controller="Home" asp-action="Index" class="hover:text-ice-blue">@LanguageHelper.T("AllGames")</a>
+                <span class="mx-1">›</span>
+                <a href="#" class="hover:text-ice-blue">@Model.Category</a>
+                <span class="mx-1">›</span>
+                <span class="text-c6d4df">@Model.Title</span>
+            </nav>
+            <div class="mb-3 mt-1 flex flex-wrap items-end justify-between gap-3">
+                <h1 class="font-display text-2xl font-black text-frost-white sm:text-3xl">@Model.Title</h1>
+                <a href="#" class="btn-secondary px-3 py-1.5 text-[11px]">@LanguageHelper.T("CommunityHub")</a>
+            </div>
+
+            <!-- 2. Showcase: media 70 / summary 30 (khớp cột phải phần nội dung bên dưới) -->
+            <div class="grid gap-5 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)]">
+                <div class="flex h-full min-h-0 flex-col">
+                    <div id="mediaStage" class="relative aspect-video overflow-hidden border border-slate-steel bg-frost-black lg:aspect-auto lg:flex-1">
+                        @if (isHlsTrailer)
+                        {
+                            <video id="trailerVideo" class="h-full w-full object-cover" controls playsinline muted autoplay poster="@Model.HeaderImage"></video>
+                        }
+                        else
+                        {
+                            <iframe class="h-full w-full" src="@Model.TrailerVideoUrl?autoplay=0&rel=0" title="Trailer" loading="lazy" allowfullscreen></iframe>
+                        }
+                    </div>
+                    @if (!isHlsTrailer)
+                    {
+                        <div class="mt-1 flex items-center gap-2 bg-frost-black px-2 py-1.5">
+                            <button id="playToggle" class="btn-secondary px-2 py-1 text-[11px]">@LanguageHelper.T("PauseLabel")</button>
+                            <span class="text-[11px] text-steel-muted">0:02 / 2:25</span>
+                            <div class="h-1 flex-1 bg-slate-steel"><div class="h-full w-1/4 bg-ice-blue"></div></div>
+                            @SteamIconHelper.Icon("settings", "h-4 w-4 text-steel-muted")
+                        </div>
+                    }
+                    <div class="mt-2 flex items-center gap-2">
+                        <button id="thumbPrev" class="btn-secondary px-2 py-1 text-xs">‹</button>
+                        <div id="thumbStrip" class="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
+                            <button data-media="@Model.TrailerVideoUrl" data-video="true" class="relative h-[54px] w-[88px] shrink-0 border-2 border-ice-blue">
+                                <img src="@Model.HeaderImage" alt="Trailer" class="h-full w-full object-cover" />
+                                @SteamIconHelper.Icon("play", "absolute inset-0 m-auto h-5 w-5 fill-current text-frost-white")
+                            </button>
+                            @foreach (var shot in Model.Screenshots)
+                            {
+                                <button data-media="@shot" class="h-[54px] w-[88px] shrink-0 border border-slate-steel">
+                                    <img src="@shot" alt="Screenshot" class="h-full w-full object-cover" />
+                                </button>
+                            }
+                        </div>
+                        <button id="thumbNext" class="btn-secondary px-2 py-1 text-xs">›</button>
+                    </div>
+                                    <!-- Action bar -->
+                    <div class="mt-4 flex flex-wrap items-center gap-2 rounded-sm border border-[#2a475e]/50 bg-[#16202d]/90 p-2.5">
+                        <button type="button"
+                                class="btn-secondary px-3 py-1.5 text-[11px] @(Model.IsWishlisted ? "is-toggled" : "")"
+                                data-wishlist-toggle
+                                data-game-id="@Model.DbGameId"
+                                data-label-on="@LanguageHelper.T("Wishlisted")"
+                                data-label-off="@LanguageHelper.T("AddToWishlist")"
+                                aria-pressed="@(Model.IsWishlisted ? "true" : "false")">
+                            @SteamIconHelper.Icon("heart", "h-3.5 w-3.5")
+                            <span data-wishlist-label>@(Model.IsWishlisted ? LanguageHelper.T("Wishlisted") : LanguageHelper.T("AddToWishlist"))</span>
+                        </button>
+                        <button type="button" class="btn-secondary px-3 py-1.5 text-[11px]" data-follow-toggle
+                                data-game-id="@Model.Id"
+                                data-label-on="@LanguageHelper.T("FollowingLabel")"
+                                data-label-off="@LanguageHelper.T("Follow")"
+                                aria-pressed="false">
+                            @SteamIconHelper.Icon("eye", "h-3.5 w-3.5")
+                            <span data-follow-label>@LanguageHelper.T("Follow")</span>
+                        </button>
+                        <button type="button" class="btn-secondary px-3 py-1.5 text-[11px]" data-ignore-toggle
+                                data-game-id="@Model.Id"
+                                data-label-on="@LanguageHelper.T("IgnoredLabel")"
+                                data-label-off="@LanguageHelper.T("Ignore")"
+                                aria-pressed="false">
+                            @SteamIconHelper.Icon("eye-off", "h-3.5 w-3.5")
+                            <span data-ignore-label>@LanguageHelper.T("Ignore")</span>
+                        </button>
+                        @if (Model.IsSaleActive && Model.SaleEndDate.HasValue)
+                        {
+                            <span class="capsule-tag ml-auto"
+                                  data-countdown="@Model.SaleEndDate.Value.ToString("o")"
+                                  data-locale="@uiLocale"></span>
+                        }
+                    </div>
+
+</div>
+
+                <aside class="frost-card bg-store-panel detail-info-aside p-4 sm:p-5">
+                    <img src="@Model.HeaderImage" alt="@Model.Title" class="mb-4 w-full border border-[#2a475e]/50 object-cover" />
+                    <p class="text-sm leading-relaxed text-c6d4df">@Model.ShortDescription</p>
+                    <p class="review-positive mt-3">Overall Reviews: @Model.OverallReviews (@Model.OverallReviewCount reviews)</p>
+                    <dl class="mt-4 space-y-2.5 text-[12.5px]">
+                        <div class="flex gap-2"><dt class="w-32 shrink-0 whitespace-nowrap text-steel-muted">@LanguageHelper.T("ReleaseDate"):</dt><dd class="text-ice-blue">@Model.ReleaseDate</dd></div>
+                        <div class="flex gap-2"><dt class="w-32 shrink-0 whitespace-nowrap text-steel-muted">@LanguageHelper.T("Developer"):</dt><dd class="text-ice-blue">@Model.Developer</dd></div>
+                        <div class="flex gap-2"><dt class="w-32 shrink-0 whitespace-nowrap text-steel-muted">@LanguageHelper.T("Publisher"):</dt><dd class="text-ice-blue">@Model.Publisher</dd></div>
+                    </dl>
+                    <p class="mt-4 border-t border-slate-steel pt-3 text-[11px] text-steel-muted">@LanguageHelper.T("PopularTags")</p>
+                    <div class="mt-2 flex flex-wrap gap-1.5" data-tags-list>
+                        @for (var i = 0; i < Model.CapsuleTags.Count; i++)
+                        {
+                            var tag = Model.CapsuleTags[i];
+                            if (i < 6)
+                            {
+                                <span class="capsule-tag detail-info-tag" data-tag-index="@i">@tag</span>
+                            }
+                            else
+                            {
+                                <span class="capsule-tag detail-info-tag" data-tag-index="@i" data-tag-extra hidden="hidden">@tag</span>
+                            }
+                        }
+                        @if (hiddenTags.Count > 0)
+                        {
+                            <button type="button" class="capsule-tag detail-info-tag detail-tags-more"
+                                    data-tags-open aria-label="Xem tất cả tag">+</button>
+                        }
+                    </div>
+                </aside>
+            </div>
+
+            @if (hiddenTags.Count > 0)
+            {
+                <div id="tagsModal" class="detail-tags-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tagsModalTitle">
+                    <div class="detail-tags-backdrop" data-tags-close></div>
+                    <div class="detail-tags-panel" role="document">
+                        <div class="detail-tags-head">
+                            <h3 id="tagsModalTitle">@LanguageHelper.T("PopularTags")</h3>
+                            <button type="button" class="detail-tags-close" data-tags-close aria-label="Đóng">&times;</button>
+                        </div>
+                        <div class="detail-tags-list">
+                            @for (var i = 0; i < Model.CapsuleTags.Count; i++)
+                            {
+                                <span class="detail-tags-item" data-tag-modal="@i">@Model.CapsuleTags[i]</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <script>
+                    (() => {
+                        const modal = document.getElementById('tagsModal');
+                        const open = document.querySelector('[data-tags-open]');
+                        if (!modal || !open) return;
+                        const close = () => {
+                            modal.classList.add('hidden');
+                            document.body.style.overflow = '';
+                        };
+                        open.addEventListener('click', () => {
+                            modal.classList.remove('hidden');
+                            document.body.style.overflow = 'hidden';
+                        });
+                        modal.querySelectorAll('[data-tags-close]').forEach(el => el.addEventListener('click', close));
+                        document.addEventListener('keydown', e => {
+                            if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+                        });
+                    })();
+                </script>
+                <script>
+                    // Hiển thị thêm tag đang ẩn nếu sidebar còn chỗ trống, giữ nút "+" cho phần còn lại.
+                    (() => {
+                        const grid = document.querySelector('.steam-detail > div.grid');
+                        const aside = document.querySelector('.detail-info-aside');
+                        if (!grid || !aside) return;
+                        const extras = Array.from(aside.querySelectorAll('[data-tag-extra]'));
+                        if (!extras.length) return;
+                        const more = aside.querySelector('[data-tags-open]');
+                        const modal = document.getElementById('tagsModal');
+                        const modalItems = modal ? Array.from(modal.querySelectorAll('[data-tag-modal]')) : [];
+
+                        const contentHeight = () => {
+                            const last = aside.lastElementChild;
+                            const pad = parseFloat(getComputedStyle(aside).paddingBottom) || 0;
+                            return last.getBoundingClientRect().bottom - aside.getBoundingClientRect().top + pad;
+                        };
+
+                        const fit = () => {
+                            extras.forEach(el => { el.hidden = true; });
+                            if (more) more.hidden = false;
+                            modalItems.forEach(item => { item.hidden = false; });
+                            const columns = getComputedStyle(grid).gridTemplateColumns
+                                .trim().split(/\s+/).filter(Boolean).length;
+                            // Xếp dọc: không có khoảng trống cạnh sidebar nên giữ 6 tag + nút "+".
+                            if (columns < 2) return;
+                            const limit = grid.getBoundingClientRect().height;
+                            let revealed = 0;
+                            for (const el of extras) {
+                                el.hidden = false;
+                                if (contentHeight() > limit + 0.5) {
+                                    el.hidden = true;
+                                    break;
+                                }
+                                revealed += 1;
+                            }
+                            if (more) more.hidden = revealed >= extras.length;
+                            modalItems.forEach(item => {
+                                const el = extras.find(x => x.dataset.tagIndex === item.dataset.tagModal);
+                                item.hidden = !!el && !el.hidden;
+                            });
+                        };
+
+                        let frame = 0;
+                        const schedule = () => {
+                            cancelAnimationFrame(frame);
+                            frame = requestAnimationFrame(fit);
+                        };
+
+                        fit();
+                        window.addEventListener('resize', schedule);
+                        window.addEventListener('load', schedule);
+                        if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+                        if (typeof ResizeObserver !== 'undefined') {
+                            new ResizeObserver(schedule).observe(grid);
+                        }
+                        const video = document.getElementById('trailerVideo');
+                        if (video) video.addEventListener('loadedmetadata', schedule, { once: true });
+                        const stageFrame = document.querySelector('#mediaStage iframe');
+                        if (stageFrame) stageFrame.addEventListener('load', schedule, { once: true });
+                    })();
+                </script>
+            }
+
+            <div class="steam-buy-box mt-4 flex flex-wrap items-center justify-between gap-4 p-4">
+                @if (Model.IsOwned)
+                {
+                    <div>
+                        <h2 class="text-lg font-bold text-frost-white">@LanguageHelper.T("InYourLibrary")</h2>
+                        <p class="mt-0.5 text-[11px] text-c6d4df">@LanguageHelper.T("OwnedLibraryHint")</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="rounded-sm border border-[#4c6b22]/60 bg-[#4c6b22]/15 px-3 py-2 text-xs font-bold text-[#beee11]">
+                            <i class="bi bi-check2-circle"></i> @LanguageHelper.T("Owned")
+                        </span>
+                        <a asp-controller="Library" asp-action="Index" class="btn-primary rounded-sm px-4 py-2 text-xs">
+                            @SteamIconHelper.Icon("play", "h-3.5 w-3.5") @LanguageHelper.T("PlayNow")
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <div>
+                        <h2 class="text-lg font-bold text-frost-white">Buy @Model.Title</h2>
+                        <p class="mt-0.5 text-[11px] text-c6d4df">@LanguageHelper.T("DigitalLicense")</p>
+                    </div>
+                    <div class="steam-price-pill">
+                        @if (Model.DiscountPercent > 0)
+                        {
+                            <span class="bg-[#4c6b22] px-2.5 py-2 text-base font-extrabold text-[#beee11]">-@Model.DiscountPercent%</span>
+                            <div class="px-2 text-right leading-tight">
+                                <p class="text-[10px] text-[#738895] line-through">@Money(Model.OriginalPrice)</p>
+                                <p class="text-sm font-bold text-[#beee11]">@Money(Model.SalePrice)</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="px-3 py-1 text-sm font-bold text-[#c6d4df]">@Money(Model.SalePrice)</span>
+                        }
+                        <button type="button" class="btn-primary rounded-sm px-4 py-2 text-xs"
+                                data-cart-add data-game-id="@Model.DbGameId"
+                                data-title="@Model.Title" data-image="@Model.HeaderImage"
+                                data-price="@Model.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)">
+                            @SteamIconHelper.Icon("cart-plus", "h-3.5 w-3.5") @LanguageHelper.T("AddToCart")
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <!-- 4. Main body 70/30 -->
+            <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,70fr)_minmax(0,30fr)]">
+                <div>
+                    <section>
+                        <h2 class="border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">@LanguageHelper.T("AboutThisGame")</h2>
+                        <img src="@Model.Screenshots.FirstOrDefault()" alt="Gameplay" class="mt-3 w-full object-cover" />
+                        <div id="aboutGame" class="steam-about is-collapsed mt-3 text-[12px] leading-relaxed text-c6d4df">
+                            @Html.Raw(Model.AboutThisGameHtml)
+                        </div>
+                        <button id="aboutReadMore" type="button"
+                                class="btn-secondary mt-3 hidden px-4 py-1.5 text-[11px]"
+                                data-more="@LanguageHelper.T("ReadMore")"
+                                data-less="@LanguageHelper.T("ShowLess")">
+                            @LanguageHelper.T("ReadMore")
+                        </button>
+                    </section>
+
+                    <section class="mt-6">
+                        <h2 class="border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">@LanguageHelper.T("SystemRequirements")</h2>
+                        <div class="mt-3 overflow-x-auto">
+                        <div class="grid min-w-[560px] gap-4 sm:grid-cols-2">
+                            @foreach (var req in new[] { new { Title = LanguageHelper.T("Minimum"), Data = Model.Minimum }, new { Title = LanguageHelper.T("Recommended"), Data = Model.Recommended } })
+                            {
+                                <div class="bg-store-panel p-3 text-[11px] text-c6d4df">
+                                    <h3 class="mb-2 border-b border-slate-steel pb-1 font-bold text-frost-white">@req.Title</h3>
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.OS)) { <p><span class="text-steel-muted">OS:</span> @req.Data.OS</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.Processor)) { <p><span class="text-steel-muted">PROCESSOR:</span> @req.Data.Processor</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.Memory)) { <p><span class="text-steel-muted">MEMORY:</span> @req.Data.Memory</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.Graphics)) { <p><span class="text-steel-muted">GRAPHICS:</span> @req.Data.Graphics</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.DirectX)) { <p><span class="text-steel-muted">DIRECTX:</span> @req.Data.DirectX</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.Storage)) { <p><span class="text-steel-muted">STORAGE:</span> @req.Data.Storage</p> }
+                                    @if (!string.IsNullOrWhiteSpace(req.Data.AdditionalNotes)) { <p><span class="text-steel-muted">ADDITIONAL NOTES:</span> @req.Data.AdditionalNotes</p> }
+                                </div>
+                            }
+                        </div>
+                        </div>
+                    </section>
+                </div>
+
+                <aside>
+                    <div class="frost-card bg-store-panel p-3">
+                        <h3 class="text-xs font-bold uppercase text-frost-white">@LanguageHelper.T("Features")</h3>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach (var feature in Model.Features)
+                            {
+                                <li class="flex items-center gap-2 text-[11px] text-ice-blue">@SteamIconHelper.Icon("check", "h-3.5 w-3.5") @feature</li>
+                            }
+                        </ul>
+                    </div>
+
+                    <div class="frost-card mt-3 bg-store-panel p-3">
+                        <h3 class="text-xs font-bold uppercase text-frost-white">@LanguageHelper.T("Languages")</h3>
+                        <div class="overflow-x-auto">
+                        <table class="mt-2 w-full text-[10px]">
+                            <thead class="text-steel-muted"><tr><th class="text-left">Language</th><th>Interface</th><th>Audio</th><th>Subtitles</th></tr></thead>
+                            <tbody>
+                                @foreach (var lang in Model.SupportedLanguages)
+                                {
+                                    <tr class="border-t border-slate-steel/50">
+                                        <td class="py-1 text-c6d4df">@lang.Name</td>
+                                        <td class="text-center text-ice-blue">@(lang.Interface ? "✓" : "—")</td>
+                                        <td class="text-center text-ice-blue">@(lang.FullAudio ? "✓" : "—")</td>
+                                        <td class="text-center text-ice-blue">@(lang.Subtitles ? "✓" : "—")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+
+                    <div class="frost-card mt-3 bg-store-panel p-3">
+                        <h3 class="text-xs font-bold uppercase text-frost-white">@LanguageHelper.T("SocialLinks")</h3>
+                        <ul class="mt-2 space-y-1.5 text-[11px] text-ice-blue">
+                            <li><a href="@Model.SocialLinks.Website">Visit the website ↗</a></li>
+                            <li><a href="@Model.SocialLinks.Discord">Discord ↗</a></li>
+                            <li><a href="@Model.SocialLinks.Youtube">YouTube ↗</a></li>
+                            <li><a href="@Model.SocialLinks.X">X ↗</a></li>
+                            <li><a href="@Model.SocialLinks.Community">Community Groups ↗</a></li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- 4.5 Frosty AI tools -->
+            <section class="ai-detail-bar" data-ai-tools data-game-id="@Model.DbGameId" data-game-title="@Model.Title">
+                <div class="ai-detail-copy">
+                    <span class="ai-detail-orb" aria-hidden="true">🤖</span>
+                    <div>
+                        <h2 class="ai-detail-title">Frosty AI phân tích</h2>
+                        <p class="ai-detail-subtitle">Tóm tắt 10 đánh giá thật hoặc kiểm tra cấu hình PC với yêu cầu của game.</p>
+                    </div>
+                </div>
+                <div class="ai-detail-actions">
+                    <button type="button" class="ai-action-btn" data-ai-summarize>
+                        <span aria-hidden="true">✨</span> AI Tóm tắt Đánh giá
+                    </button>
+                    <button type="button" class="ai-action-btn is-specs" data-ai-open-specs>
+                        <span aria-hidden="true">🖥️</span> AI Check Cấu hình PC
+                    </button>
+                </div>
+                <div class="ai-review-result" data-ai-review-result hidden>
+                    <div class="ai-review-loading" data-ai-review-loading>
+                        <span class="ai-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                        Đang đọc 10 đánh giá gần nhất…
+                    </div>
+                    <div class="ai-review-body" data-ai-review-body hidden>
+                        <div class="ai-summary-row is-pros">
+                            <span class="ai-summary-label">🟢 Ưu điểm</span>
+                            <p data-ai-pros></p>
+                        </div>
+                        <div class="ai-summary-row is-cons">
+                            <span class="ai-summary-label">🔴 Nhược điểm</span>
+                            <p data-ai-cons></p>
+                        </div>
+                        <div class="ai-summary-row is-conclusion">
+                            <span class="ai-summary-label">💡 Đánh giá chung</span>
+                            <p data-ai-conclusion></p>
+                        </div>
+                        <span class="ai-source-badge" data-ai-review-source>Local Engine</span>
+                    </div>
+                    <p class="ai-review-error" data-ai-review-error hidden></p>
+                </div>
+            </section>
+
+            <!-- 5. Customer reviews — cơ chế kiểu Steam -->
+            <section id="reviews" class="steam-reviews mt-8" data-game-id="@Model.Id">
+                <h2 class="steam-section-title border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">
+                    Customer reviews for @Model.Title
+                </h2>
+
+                <div class="mt-3 grid overflow-hidden rounded-sm border border-[#2a475e]/60 md:grid-cols-[65fr_35fr]">
+                    <div class="steam-review-summary border-0 rounded-none bg-[#2a475e]/85">
+                        <p class="review-label">@LanguageHelper.T("ReviewOverall")</p>
+                        <p class="review-score">
+                            @Model.OverallReviews
+                            <span>(@Model.OverallReviewCount @LanguageHelper.T("ReviewsUnit"))</span>
+                        </p>
+                        <div class="steam-review-bar">
+                            <span style="width:@(Model.CustomerReviews.Count == 0 ? 0 : Model.CustomerReviews.Count(r => r.IsRecommended) * 100 / Model.CustomerReviews.Count)%"></span>
+                        </div>
+                    </div>
+                    <div class="steam-review-summary border-0 border-t border-[#2a475e]/60 rounded-none bg-[#1b2838] md:border-l md:border-t-0">
+                        <p class="review-label">@LanguageHelper.T("ReviewRecent")</p>
+                        <p class="review-score">
+                            @Model.RecentReviews
+                            <span>(@Model.RecentReviewCount @LanguageHelper.T("ReviewsUnit"))</span>
+                        </p>
+                        <div class="steam-review-bar">
+                            <span style="width:@(Model.CustomerReviews.Count == 0 ? 0 : Model.CustomerReviews.Count(r => r.DaysAgo <= 30 && r.IsRecommended) * 100 / Math.Max(1, Model.CustomerReviews.Count(r => r.DaysAgo <= 30)))%"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="steam-review-filter-bar">
+                    <label>
+                        @LanguageHelper.T("ReviewType")
+                        <select id="reviewType">
+                            <option value="all">@LanguageHelper.T("ReviewAll")</option>
+                            <option value="positive">@LanguageHelper.T("ReviewPositive")</option>
+                            <option value="negative">@LanguageHelper.T("ReviewNegative")</option>
+                        </select>
+                    </label>
+                    <label>
+                        @LanguageHelper.T("PurchaseType")
+                        <select id="purchaseType">
+                            <option value="all">@LanguageHelper.T("ReviewAll")</option>
+                            <option value="frosty">@LanguageHelper.T("PurchaseFrosty")</option>
+                            <option value="other">@LanguageHelper.T("PurchaseOther")</option>
+                        </select>
+                    </label>
+                    <label>
+                        @LanguageHelper.T("Language")
+                        <select id="languageFilter">
+                            <option value="all">@LanguageHelper.T("ReviewAll")</option>
+                            <option value="vi">@LanguageHelper.T("LangVi")</option>
+                            <option value="en">@LanguageHelper.T("LangEn")</option>
+                        </select>
+                    </label>
+                    <label>
+                        @LanguageHelper.T("DateRange")
+                        <select id="dateRange">
+                            <option value="all">@LanguageHelper.T("ReviewAll")</option>
+                            <option value="30">@LanguageHelper.T("Date30")</option>
+                        </select>
+                    </label>
+                    <label>
+                        @LanguageHelper.T("Playtime")
+                        <select id="playtimeFilter">
+                            <option value="all">@LanguageHelper.T("ReviewAll")</option>
+                            <option value="10">@LanguageHelper.T("Playtime10")</option>
+                        </select>
+                    </label>
+                    <label>
+                        @LanguageHelper.T("Display")
+                        <select id="displayOrder">
+                            <option value="summary">@LanguageHelper.T("DisplaySummary")</option>
+                            <option value="helpful">@LanguageHelper.T("DisplayHelpful")</option>
+                            <option value="recent">@LanguageHelper.T("DisplayRecent")</option>
+                            <option value="funny">@LanguageHelper.T("DisplayFunny")</option>
+                        </select>
+                    </label>
+                    <button id="reviewGraphToggle" type="button" class="btn-secondary px-3 py-1 text-[10px]">
+                        @LanguageHelper.T("ShowGraph")
+                    </button>
+                    <label class="steam-filter-chip">
+                        <input type="checkbox" id="reviewYourLang" /> @LanguageHelper.T("YourLanguages")
+                    </label>
+                </div>
+
+                @if (Model.CanReview)
+                {
+                    <form asp-controller="Review" asp-action="SubmitReview" method="post" class="steam-review-form mt-3">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="gameId" value="@Model.DbGameId" />
+                        <h3 class="mb-2 text-[12px] font-bold uppercase text-frost-white">
+                            <i class="bi bi-pencil-square"></i> @(Model.MyReviewRating > 0 ? "Cập nhật đánh giá của bạn" : "Viết đánh giá cho game này")
+                        </h3>
+                        <div class="flex flex-wrap items-end gap-3">
+                            <div class="flex flex-col gap-1">
+                                <span class="text-[11px] text-steel-muted">Đánh giá của bạn</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-xs font-bold @(Model.MyReviewRating == 0 || Model.MyReviewRating >= 4 ? "border-[#beee11] bg-[#4c6b22]/25 text-[#beee11]" : "border-slate-steel bg-frost-black text-steel-muted")">
+                                        <input type="radio" name="rating" value="5" class="accent-[#8fd12c]" checked="@(Model.MyReviewRating == 0 || Model.MyReviewRating >= 4 ? "checked" : null)" />
+                                        <span>👍 Tích cực</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-center gap-2 rounded-sm border px-3 py-2 text-xs font-bold @(Model.MyReviewRating == 1 ? "border-[#e57373] bg-[#8b2c2c]/25 text-[#ffb0b0]" : "border-slate-steel bg-frost-black text-steel-muted")">
+                                        <input type="radio" name="rating" value="1" class="accent-[#e57373]" checked="@(Model.MyReviewRating == 1 ? "checked" : null)" />
+                                        <span>👎 Không tích cực</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="min-w-[240px] flex-1">
+                                <label for="reviewContent" class="text-[11px] text-steel-muted">Nhận xét (tuỳ chọn, tối đa 1.000 ký tự)</label>
+                                <textarea id="reviewContent" name="content" rows="3" maxlength="1000"
+                                          class="mt-1 w-full rounded-sm border border-slate-steel bg-frost-black px-3 py-2 text-xs text-frost-white outline-none focus:border-ice-blue"
+                                          placeholder="Chia sẻ trải nghiệm thật của bạn với @Model.Title...">@Model.MyReviewContent</textarea>
+                            </div>
+                            <button type="submit" class="btn-primary rounded-sm px-4 py-2 text-xs font-bold">
+                                <i class="bi bi-send"></i> @(Model.MyReviewRating > 0 ? "Cập nhật" : "Gửi đánh giá")
+                            </button>
+                        </div>
+                        @if (Model.MyReviewRating > 0)
+                        {
+                            <p class="mt-2 text-[11px] text-steel-muted">
+                                Bạn đã đánh giá: <strong class="text-sale-lime">@(Model.MyReviewRating >= 4 ? "Tích cực" : "Không tích cực")</strong>. Gửi lại để chỉnh sửa nhận xét.
+                            </p>
+                        }
+                    </form>
+                }
+                else if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="mt-3 rounded-sm border border-slate-steel bg-store-panel px-4 py-2 text-[11px] text-steel-muted">
+                        Bạn cần sở hữu game này trong thư viện thì mới có thể viết đánh giá.
+                    </div>
+                }
+
+                <div id="reviewGraph" class="steam-review-graph hidden">
+                    @for (var star = 5; star >= 1; star--)
+                    {
+                        var count = Model.CustomerReviews.Count(r => r.Rating == star);
+                        var width = Model.CustomerReviews.Count == 0 ? 0 : count * 100 / Model.CustomerReviews.Count;
+                        <div class="steam-review-graph-row">
+                            <span>@star ★</span>
+                            <div class="steam-review-graph-track"><div style="width:@width%"></div></div>
+                            <span>@count</span>
+                        </div>
+                    }
+                </div>
+
+                <p id="reviewFilterNote" class="mt-3 text-[11px] text-steel-muted">
+                    @LanguageHelper.T("ShowingReviews") @Model.CustomerReviews.Count / @Model.CustomerReviews.Count @LanguageHelper.T("ReviewsUnit")
+                </p>
+
+                <div class="mt-3 grid gap-4 lg:grid-cols-[65fr_35fr]">
+                    <div>
+                        <h3 class="steam-review-column-title">@LanguageHelper.T("MostHelpfulReviews")</h3>
+                        <div class="mt-2 space-y-2" data-review-list="helpful">
+                            @foreach (var review in Model.CustomerReviews.OrderByDescending(r => r.HelpfulCount))
+                            {
+                                @await Html.PartialAsync("_ReviewCard", (review, "helpful"))
+                            }
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="steam-review-column-title">@LanguageHelper.T("RecentlyPosted")</h3>
+                        <div class="mt-2 space-y-2" data-review-list="recent">
+                            @foreach (var review in Model.CustomerReviews.OrderBy(r => r.DaysAgo))
+                            {
+                                @await Html.PartialAsync("_ReviewCard", (review, "recent"))
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <button id="browseReviewsBtn" type="button" class="btn-secondary mt-4 px-4 py-1.5 text-[11px]">
+                    @LanguageHelper.T("BrowseAllReviews")
+                </button>
+            </section>
+
+            <!-- 6. Curators Say — phong cách Steam Noël -->
+            <section class="mt-8">
+                <h2 class="steam-section-title border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">
+                    @SteamIconHelper.Icon("trophy", "mr-1 inline h-4 w-4") @LanguageHelper.T("CuratorsSay")
+                </h2>
+                @{
+                    var curatorReviews = Model.CustomerReviews
+                        .OrderByDescending(r => r.HelpfulCount)
+                        .Take(2)
+                        .ToList();
+                }
+                <div class="mt-3 grid gap-3 md:grid-cols-2">
+                    @if (curatorReviews.Count == 0)
+                    {
+                        <article class="steam-curator-card">
+                            <p class="steam-curator-quote">@LanguageHelper.T("ReviewSummary")</p>
+                            <button type="button" class="btn-secondary mt-3 px-3 py-1 text-[10px]" data-curator-follow>
+                                @SteamIconHelper.Icon("plus", "h-3.5 w-3.5") @LanguageHelper.T("Follow")
+                            </button>
+                        </article>
+                    }
+                    else
+                    {
+                        foreach (var curator in curatorReviews)
+                        {
+                            <article class="steam-curator-card">
+                                <div class="flex items-center gap-3">
+                                    <img src="@curator.Avatar" alt="@curator.Username"
+                                         class="h-10 w-10 rounded-sm border border-slate-steel object-cover" />
+                                    <div>
+                                        <h3 class="text-xs font-bold text-frost-white">@curator.Username</h3>
+                                        <p class="text-[10px] text-ice-blue">@curator.ReviewCount · @curator.HoursOnRecord</p>
+                                    </div>
+                                </div>
+                                <p class="steam-curator-quote">@curator.ReviewText</p>
+                                <button type="button" class="btn-secondary mt-3 px-3 py-1 text-[10px]" data-curator-follow>
+                                    @SteamIconHelper.Icon("plus", "h-3.5 w-3.5") @LanguageHelper.T("Follow")
+                                </button>
+                            </article>
+                        }
+                    }
+                </div>
+            </section>
+
+            @if (Model.SimilarGames.Count > 0)
+            {
+                <section class="detail-similar mt-8" data-carousel data-carousel-step="page">
+                    <div class="detail-similar-panel">
+                        <div class="detail-similar-head">
+                            <h2 class="detail-similar-title">CÁC TRÒ CHƠI TƯƠNG TỰ</h2>
+                        </div>
+
+                        <div class="detail-similar-stage">
+                            <button type="button" class="detail-similar-arrow is-prev"
+                                    data-carousel-prev aria-label="Trước">
+                                @SteamIconHelper.Icon("chevron-left", "h-8 w-8")
+                            </button>
+
+                            <div class="steam-carousel-track detail-similar-track no-scrollbar">
+                                @foreach (var similar in Model.SimilarGames.Take(8))
+                                {
+                                    <a asp-controller="Home" asp-action="Detail" asp-route-id="@similar.Id"
+                                       class="detail-similar-card" data-game-id="@similar.Id" aria-label="@similar.Title">
+                                        <img src="@similar.BannerUrl" alt="@similar.Title" loading="lazy" />
+                                        @if (similar.DiscountPercent > 0)
+                                        {
+                                            <span class="sale-badge absolute left-2 top-2">-@similar.DiscountPercent%</span>
+                                        }
+                                        <span class="detail-similar-price">
+                                            @if (similar.SalePrice <= 0)
+                                            {
+                                                @LanguageHelper.T("FreeToPlay")
+                                            }
+                                            else
+                                            {
+                                                @Money(similar.SalePrice)
+                                            }
+                                        </span>
+                                    </a>
+                                }
+                            </div>
+
+                            <button type="button" class="detail-similar-arrow is-next"
+                                    data-carousel-next aria-label="Sau">
+                                @SteamIconHelper.Icon("chevron-right", "h-8 w-8")
+                            </button>
+                        </div>
+
+                        <div class="detail-similar-progress" data-carousel-progress>
+                            <span></span>
+                        </div>
+                    </div>
+                </section>
+            }
+        </main>
+
+    <!-- Frosty AI specs modal -->
+    <div id="aiSpecsModal" class="ai-modal hidden" role="dialog" aria-modal="true" aria-labelledby="aiSpecsTitle">
+        <div class="ai-modal-backdrop" data-ai-specs-close></div>
+        <div class="ai-modal-panel" role="document">
+            <div class="ai-modal-head">
+                <div>
+                    <h3 id="aiSpecsTitle">AI Check Cấu hình PC</h3>
+                    <p>Đối chiếu máy của bạn với yêu cầu của @Model.Title</p>
+                </div>
+                <button type="button" class="ai-modal-close" data-ai-specs-close aria-label="Đóng">&times;</button>
+            </div>
+            <div class="ai-modal-body">
+                <div class="ai-specs-fields">
+                    <label class="ai-specs-field">
+                        <span>CPU</span>
+                        <select id="cpuSelect" data-ai-cpu>
+                            <option value="Intel Core Ultra 9 285K">Intel Core Ultra 9 285K</option>
+                            <option value="Intel Core Ultra 7 265K">Intel Core Ultra 7 265K</option>
+                            <option value="Intel Core Ultra 5 245K">Intel Core Ultra 5 245K</option>
+                            <option value="i9-14900K">Intel Core i9-14900K</option>
+                            <option value="i7-14700K">Intel Core i7-14700K</option>
+                            <option value="i5-14600K">Intel Core i5-14600K</option>
+                            <option value="i9-13900K">Intel Core i9-13900K</option>
+                            <option value="i7-13700K">Intel Core i7-13700K</option>
+                            <option value="i5-13600K">Intel Core i5-13600K</option>
+                            <option value="i7-12700H">Intel Core i7-12700H</option>
+                            <option value="i9-13900H">Intel Core i9-13900H</option>
+                            <option value="i7-13620H">Intel Core i7-13620H</option>
+                            <option value="i5-13500H">Intel Core i5-13500H</option>
+                            <option value="i7-11800H">Intel Core i7-11800H</option>
+                            <option value="i5-12400F" selected>Intel Core i5-12400F</option>
+                            <option value="i5-11400H">Intel Core i5-11400H</option>
+                            <option value="i3-10100">Intel Core i3-10100</option>
+                            <option value="Ryzen 9 9950X">AMD Ryzen 9 9950X</option>
+                            <option value="Ryzen 9 7900X">AMD Ryzen 9 7900X</option>
+                            <option value="Ryzen 7 9800X3D">AMD Ryzen 7 9800X3D</option>
+                            <option value="Ryzen 7 7800X3D">AMD Ryzen 7 7800X3D</option>
+                            <option value="Ryzen 7 5800H">AMD Ryzen 7 5800H</option>
+                            <option value="Ryzen 9 7945HX">AMD Ryzen 9 7945HX</option>
+                            <option value="Ryzen 7 7840HS">AMD Ryzen 7 7840HS</option>
+                            <option value="Ryzen 7 7735HS">AMD Ryzen 7 7735HS</option>
+                            <option value="Ryzen 5 7535HS">AMD Ryzen 5 7535HS</option>
+                            <option value="Ryzen 5 6600H">AMD Ryzen 5 6600H</option>
+                            <option value="Ryzen 5 7600">AMD Ryzen 5 7600</option>
+                            <option value="Ryzen 5 5600H">AMD Ryzen 5 5600H</option>
+                            <option value="Apple M4">Apple M4</option>
+                            <option value="Apple M4 Pro">Apple M4 Pro</option>
+                            <option value="Apple M3">Apple M3</option>
+                        </select>
+                    </label>
+                    <label class="ai-specs-field">
+                        <span>GPU</span>
+                        <select id="gpuSelect" data-ai-gpu>
+                            <optgroup label="NVIDIA GeForce — RTX 50 / 40">
+                                <option value="RTX 5090">GeForce RTX 5090</option>
+                                <option value="RTX 5080">GeForce RTX 5080</option>
+                                <option value="RTX 5070">GeForce RTX 5070</option>
+                                <option value="RTX 5060 Ti">GeForce RTX 5060 Ti</option>
+                                <option value="RTX 5060">GeForce RTX 5060</option>
+                                <option value="RTX 4090">GeForce RTX 4090</option>
+                                <option value="RTX 4080 Super">GeForce RTX 4080 Super</option>
+                                <option value="RTX 4070 Ti Super">GeForce RTX 4070 Ti Super</option>
+                                <option value="RTX 4070 Super">GeForce RTX 4070 Super</option>
+                                <option value="RTX 4070">GeForce RTX 4070</option>
+                                <option value="RTX 4060 Ti">GeForce RTX 4060 Ti</option>
+                                <option value="RTX 4060" selected>GeForce RTX 4060</option>
+                                <option value="RTX 4050">GeForce RTX 4050</option>
+                            </optgroup>
+                            <optgroup label="NVIDIA GeForce — RTX 30 / 20 / GTX">
+                                <option value="RTX 3090">GeForce RTX 3090</option>
+                                <option value="RTX 3080">GeForce RTX 3080</option>
+                                <option value="RTX 3070">GeForce RTX 3070</option>
+                                <option value="RTX 3060 Ti">GeForce RTX 3060 Ti</option>
+                                <option value="RTX 3060">GeForce RTX 3060</option>
+                                <option value="RTX 3050">GeForce RTX 3050 / 4060</option>
+                                <option value="RTX 2050">NVIDIA GeForce RTX 2050</option>
+                                <option value="RTX 3050 Ti">GeForce RTX 3050 Ti</option>
+                                <option value="RTX 2060 Super">GeForce RTX 2060 Super</option>
+                                <option value="RTX 2070">GeForce RTX 2070</option>
+                                <option value="RTX 2080">GeForce RTX 2080</option>
+                                <option value="RTX 3060 Laptop">GeForce RTX 3060 Laptop</option>
+                                <option value="GTX 1650">GeForce GTX 1650</option>
+                                <option value="GTX 1050 Ti">GeForce GTX 1050 Ti</option>
+                                <option value="RTX 2060">GeForce RTX 2060</option>
+                                <option value="GTX 1660">GeForce GTX 1660</option>
+                                <option value="GTX 1060">GeForce GTX 1060</option>
+                            </optgroup>
+                            <optgroup label="AMD Radeon">
+                                <option value="RX 9070 XT">Radeon RX 9070 XT</option>
+                                <option value="RX 9070">Radeon RX 9070</option>
+                                <option value="RX 9060 XT">Radeon RX 9060 XT</option>
+                                <option value="RX 7900 XTX">Radeon RX 7900 XTX</option>
+                                <option value="RX 7900 XT">Radeon RX 7900 XT</option>
+                                <option value="RX 7800 XT">Radeon RX 7800 XT</option>
+                                <option value="RX 7700 XT">Radeon RX 7700 XT</option>
+                                <option value="RX 7600">Radeon RX 7600</option>
+                                <option value="RX 6800 XT">Radeon RX 6800 XT</option>
+                                <option value="RX 6750 XT">Radeon RX 6750 XT</option>
+                                <option value="RX 6600">AMD Radeon RX 6600</option>
+                                <option value="RX 6700 XT">Radeon RX 6700 XT</option>
+                                <option value="RX 5600 XT">Radeon RX 5600 XT</option>
+                                <option value="RX 580">Radeon RX 580</option>
+                            </optgroup>
+                            <optgroup label="Intel / Apple / Card tích hợp">
+                                <option value="Intel Arc A770">Intel Arc A770</option>
+                                <option value="Intel Arc A750">Intel Arc A750</option>
+                                <option value="Intel Arc B580">Intel Arc B580</option>
+                                <option value="Intel Arc Graphics">Intel Arc Graphics (Onboard)</option>
+                                <option value="Intel Iris Xe">Intel Iris Xe Graphics</option>
+                                <option value="Intel UHD Graphics">Intel UHD Graphics</option>
+                                <option value="AMD Radeon Graphics">AMD Radeon Graphics (Onboard)</option>
+                                <option value="Apple M4">Apple M4 GPU</option>
+                                <option value="Apple M3">Apple M3 GPU</option>
+                            </optgroup>
+                        </select>
+                    </label>
+                    <label class="ai-specs-field">
+                        <span>RAM</span>
+                        <select id="ramSelect" data-ai-ram>
+                            <option value="4">4 GB</option>
+                            <option value="8">8 GB</option>
+                            <option value="12">12 GB</option>
+                            <option value="16" selected>16 GB</option>
+                            <option value="24">24 GB</option>
+                            <option value="32">32 GB</option>
+                            <option value="48">48 GB</option>
+                            <option value="64">64 GB</option>
+                            <option value="96">96 GB</option>
+                            <option value="128">128 GB</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="ai-gpu-note" data-ai-gpu-note hidden></p>
+                <div class="ai-specs-actions">
+                    <button type="button" class="ai-detect-btn" data-ai-autodetect>
+                        <span aria-hidden="true">⚡</span> Tự động quét máy tôi
+                    </button>
+                    <button type="button" class="ai-check-btn" data-ai-check-specs>
+                        <i class="bi bi-cpu"></i> Check ngay
+                    </button>
+                </div>
+                <p class="ai-detect-hint" data-ai-detect-hint hidden></p>
+                <div class="ai-specs-result" data-ai-specs-result hidden>
+                    <span class="ai-specs-badge is-loading" data-ai-specs-badge>Đang phân tích…</span>
+                    <p data-ai-specs-text></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script id="frostyData" type="application/json">
+        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            games = Model.SimilarGames,
+            labels = new
+            {
+                released = LanguageHelper.T("ReleasedLabel"),
+                overallReviews = LanguageHelper.T("OverallUserReviews"),
+                userTags = LanguageHelper.T("UserTags"),
+                reviewsUnit = LanguageHelper.T("ReviewsUnit"),
+                noReviews = LanguageHelper.T("NoReviews"),
+                summaries = new System.Collections.Generic.Dictionary<string, string>
+                {
+                    ["VeryPositive"] = LanguageHelper.T("VeryPositive"),
+                    ["MostlyPositive"] = LanguageHelper.T("MostlyPositive"),
+                    ["Mixed"] = LanguageHelper.T("Mixed"),
+                    ["MostlyNegative"] = LanguageHelper.T("MostlyNegative"),
+                    ["NoReviews"] = LanguageHelper.T("NoReviews")
+                }
+            }
+        }))
+    </script>
+
+    <script src="~/lib/hls/hls.min.js"></script>
+    <script>
+        // Media gallery
+        const stage = document.getElementById('mediaStage');
+        const toggle = document.getElementById('playToggle');
+        const headerImage = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HeaderImage));
+        const initialTrailer = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TrailerVideoUrl));
+        let activeHls = null;
+
+        const isHlsUrl = url => typeof url === 'string' && url.toLowerCase().includes('.m3u8');
+
+        function setupHls(video, url, autoplay) {
+            if (!video || !url) return;
+
+            if (activeHls) {
+                activeHls.destroy();
+                activeHls = null;
+            }
+
+            if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url;
+                if (autoplay) video.play().catch(() => {});
+                return;
+            }
+
+            if (window.Hls && window.Hls.isSupported()) {
+                const hls = new window.Hls({ maxBufferLength: 30 });
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                    if (autoplay) video.play().catch(() => {});
+                });
+                activeHls = hls;
+                return;
+            }
+
+            video.src = url;
+        }
+
+        const trailerObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                const video = entry.target;
+                if (entry.isIntersecting) {
+                    video.muted = true;
+                    video.play().catch(() => {});
+                } else {
+                    video.pause();
+                }
+            });
+        }, { threshold: 0.35 });
+
+        function observeVideo(video) {
+            if (video) trailerObserver.observe(video);
+        }
+
+        function renderTrailer(url, autoplay) {
+            saveStageVideoTime();
+            stage.innerHTML = `<video class="h-full w-full" controls playsinline muted autoplay poster="${headerImage}"></video>`;
+            const video = stage.querySelector('video');
+            const key = 'trailer:' + url;
+            video.dataset.trailerKey = key;
+            setupHls(video, url, autoplay);
+            window.FrostyVideoMemory?.bind(video, key);
+            observeVideo(video);
+        }
+
+        function saveStageVideoTime() {
+            const video = stage?.querySelector('video[data-trailer-key]');
+            if (video) window.FrostyVideoMemory?.save(video, video.dataset.trailerKey);
+        }
+
+        const initialVideo = document.getElementById('trailerVideo');
+        if (initialVideo && isHlsUrl(initialTrailer)) {
+            initialVideo.dataset.trailerKey = 'trailer:' + initialTrailer;
+            setupHls(initialVideo, initialTrailer, true);
+            window.FrostyVideoMemory?.bind(initialVideo, initialVideo.dataset.trailerKey);
+            observeVideo(initialVideo);
+        }
+
+        // Thumbnail navigation: arrows change the selected media (always clickable,
+        // even when all thumbnails fit in the strip).
+        const thumbs = [...document.querySelectorAll('#thumbStrip button')];
+        let currentThumb = 0;
+
+        function selectThumb(btn) {
+            saveStageVideoTime();
+            thumbs.forEach(b => b.classList.remove('border-ice-blue', 'border-2'));
+            btn.classList.add('border-ice-blue', 'border-2');
+            currentThumb = thumbs.indexOf(btn);
+
+            const url = btn.dataset.media;
+            if (btn.dataset.video === 'true') {
+                if (isHlsUrl(url)) {
+                    renderTrailer(url, true);
+                } else {
+                    if (activeHls) { activeHls.destroy(); activeHls = null; }
+                    stage.innerHTML = `<iframe class="h-full w-full" src="${url}?autoplay=1&rel=0" title="Trailer" loading="lazy" allowfullscreen></iframe>`;
+                }
+            } else {
+                if (activeHls) { activeHls.destroy(); activeHls = null; }
+                stage.innerHTML = `<img src="${url}" alt="Screenshot" class="h-full w-full object-cover" />`;
+            }
+        }
+
+        thumbs.forEach(btn => btn.addEventListener('click', () => selectThumb(btn)));
+        window.addEventListener('pagehide', saveStageVideoTime);
+
+        function moveThumb(delta) {
+            if (!thumbs.length) return;
+            const next = (currentThumb + delta + thumbs.length) % thumbs.length;
+            selectThumb(thumbs[next]);
+            thumbs[next].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+        document.getElementById('thumbPrev').addEventListener('click', () => moveThumb(-1));
+        document.getElementById('thumbNext').addEventListener('click', () => moveThumb(1));
+
+        // Các clip động trong phần mô tả cũng tự phát khi đi vào vùng nhìn thấy.
+        document.querySelectorAll('#aboutGame video').forEach(observeVideo);
+
+        toggle?.addEventListener('click', () => {
+            toggle.textContent = toggle.textContent === 'Pause' ? 'Play' : 'Pause';
+        });
+
+        // About This Game — read more / show less
+        (() => {
+            const about = document.getElementById('aboutGame');
+            const button = document.getElementById('aboutReadMore');
+            if (!about || !button) return;
+            if (about.scrollHeight <= about.clientHeight + 20) {
+                // Nội dung ngắn: bỏ trạng thái collapsed để không bị phủ gradient mờ.
+                about.classList.remove('is-collapsed');
+                return;
+            }
+
+            button.classList.remove('hidden');
+            button.addEventListener('click', () => {
+                const collapsed = about.classList.toggle('is-collapsed');
+                button.textContent = collapsed ? button.dataset.more : button.dataset.less;
+            });
+        })();
+
+        // Add to wishlist / remove from wishlist (toggle, giống Ignore).
+        (() => {
+            const button = document.querySelector('[data-wishlist-toggle]');
+            if (!button) return;
+
+            button.addEventListener('click', async () => {
+                if (button.disabled) return;
+                button.disabled = true;
+
+                try {
+                    const token = document.querySelector('#antiforgeryForm input[name="__RequestVerificationToken"]')?.value || '';
+                    const response = await fetch('/Wishlist/ToggleAjax', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': token
+                        },
+                        body: JSON.stringify({ gameId: Number(button.dataset.gameId) })
+                    });
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok || !data.success) {
+                        if (data.loginUrl) {
+                            window.location.href = data.loginUrl;
+                            return;
+                        }
+                        window.frostyToast?.(data.message || 'Không thể cập nhật yêu thích.', 'error');
+                        return;
+                    }
+
+                    const added = data.added === true;
+                    button.classList.toggle('is-toggled', added);
+                    button.setAttribute('aria-pressed', added ? 'true' : 'false');
+                    const label = button.querySelector('[data-wishlist-label]');
+                    if (label) {
+                        label.textContent = added ? button.dataset.labelOn : button.dataset.labelOff;
+                    }
+                    const badge = document.getElementById('wishlistCount');
+                    if (badge && typeof data.count === 'number') {
+                        badge.textContent = String(data.count);
+                    }
+                    window.frostyToast?.(
+                        added
+                            ? (window.frostyStrings?.addedWishlist || data.message)
+                            : (window.frostyStrings?.removedWishlist || data.message),
+                        'success'
+                    );
+                } catch {
+                    window.frostyToast?.('Không thể cập nhật yêu thích. Vui lòng thử lại.', 'error');
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        })();
+
+        // Follow / Ignore — UI stateOnly, lưu localStorage (không đụng CSDL).
+        (() => {
+            const gid = '@Model.Id';
+            const followKey = 'frosty:follow:' + gid;
+            const ignoreKey = 'frosty:ignore:' + gid;
+            const followBtns = [...document.querySelectorAll('[data-follow-toggle], [data-curator-follow]')];
+            const ignoreBtn = document.querySelector('[data-ignore-toggle]');
+
+            function paint() {
+                const following = localStorage.getItem(followKey) === '1';
+                const ignoring = localStorage.getItem(ignoreKey) === '1';
+
+                followBtns.forEach(b => {
+                    b.classList.toggle('is-toggled', following);
+                    b.setAttribute('aria-pressed', following ? 'true' : 'false');
+                    const label = b.querySelector('[data-follow-label]');
+                    if (label) {
+                        label.textContent = following ? b.dataset.labelOn : b.dataset.labelOff;
+                    }
+                });
+
+                if (ignoreBtn) {
+                    ignoreBtn.classList.toggle('is-toggled', ignoring);
+                    ignoreBtn.setAttribute('aria-pressed', ignoring ? 'true' : 'false');
+                    const label = ignoreBtn.querySelector('[data-ignore-label]');
+                    if (label) {
+                        label.textContent = ignoring ? ignoreBtn.dataset.labelOn : ignoreBtn.dataset.labelOff;
+                    }
+                }
+            }
+
+            followBtns.forEach(btn => btn.addEventListener('click', () => {
+                if (localStorage.getItem(followKey) === '1') {
+                    localStorage.removeItem(followKey);
+                    window.frostyToast?.(window.frostyStrings?.unfollowDone || 'Đã bỏ theo dõi.', 'success');
+                } else {
+                    localStorage.setItem(followKey, '1');
+                    localStorage.removeItem(ignoreKey);
+                    window.frostyToast?.(window.frostyStrings?.followDone || 'Đã theo dõi.', 'success');
+                }
+                paint();
+            }));
+
+            ignoreBtn?.addEventListener('click', () => {
+                if (localStorage.getItem(ignoreKey) === '1') {
+                    localStorage.removeItem(ignoreKey);
+                    window.frostyToast?.(window.frostyStrings?.unignoreDone || 'Đã hủy bỏ qua.', 'success');
+                } else {
+                    localStorage.setItem(ignoreKey, '1');
+                    localStorage.removeItem(followKey);
+                    window.frostyToast?.(window.frostyStrings?.ignoreDone || 'Đã bỏ qua game này.', 'success');
+                }
+                paint();
+            });
+
+            paint();
+        })();
+    </script>
+
+@section Styles {
+    <meta name="frosty-game-id" content="@Model.DbGameId" />
+}

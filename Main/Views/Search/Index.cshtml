@@ -1,0 +1,316 @@
+@model FrostyStore.Models.SearchViewModel
+@using FrostyStore.Models
+@using System.Globalization
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Term)
+        ? "Tìm kiếm game"
+        : $"Tìm kiếm: {Model.Term}";
+
+    string Money(decimal value) => value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN")) + "đ";
+    string PriceLabel(SearchGameItem game) => game.IsFree ? "Miễn phí" : Money(game.SalePrice);
+
+    string SearchUrl(string? tagName) => Url.Action("Index", "Search", new
+    {
+        term = Model.Term,
+        sort = Model.Sort,
+        maxPrice = Model.MaxPrice < Model.PriceCap ? Model.MaxPrice : (decimal?)null,
+        discounts = Model.DiscountsOnly ? "true" : null,
+        hideFree = Model.HideFree ? "true" : null,
+        hideOwned = Model.HideOwned ? "true" : null,
+        hideWishlist = Model.HideWishlist ? "true" : null,
+        tag = tagName
+    }) ?? "#";
+}
+
+<main class="site-container search-page pb-16 pt-4">
+    <div class="search-chip-row">
+        @if (!string.IsNullOrWhiteSpace(Model.Term))
+        {
+            <span class="search-chip">
+                “@Model.Term”
+                <a href="/Search" class="search-chip-close" aria-label="Xóa từ khóa tìm kiếm">×</a>
+            </span>
+        }
+    </div>
+
+    <div class="search-toolbar">
+        <form action="/Search" method="get" class="search-term-form" role="search">
+            <input type="search" name="term" value="@Model.Term" class="search-term-input"
+                   placeholder="Tìm game, nhà phát triển, thể loại..." aria-label="Từ khóa tìm kiếm" />
+            <button type="submit" class="search-term-btn">Tìm kiếm</button>
+        </form>
+
+        <form action="/Search" method="get" class="search-sort-form">
+            <input type="hidden" name="term" value="@Model.Term" />
+            @if (Model.MaxPrice < Model.PriceCap)
+            {
+                <input type="hidden" name="maxPrice" value="@Model.MaxPrice.ToString("0")" />
+            }
+            @if (Model.DiscountsOnly)
+            {
+                <input type="hidden" name="discounts" value="true" />
+            }
+            @if (Model.HideFree)
+            {
+                <input type="hidden" name="hideFree" value="true" />
+            }
+            @if (Model.HideOwned)
+            {
+                <input type="hidden" name="hideOwned" value="true" />
+            }
+            @if (Model.HideWishlist)
+            {
+                <input type="hidden" name="hideWishlist" value="true" />
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.SelectedTag))
+            {
+                <input type="hidden" name="tag" value="@Model.SelectedTag" />
+            }
+            <label class="search-sort-label">
+                <span>Sắp xếp theo</span>
+                <select name="sort" onchange="this.form.submit()">
+                    <option value="relevance" selected="@(Model.Sort == "relevance" ? "selected" : null)">Liên quan</option>
+                    <option value="price_asc" selected="@(Model.Sort == "price_asc" ? "selected" : null)">Giá tăng dần</option>
+                    <option value="price_desc" selected="@(Model.Sort == "price_desc" ? "selected" : null)">Giá giảm dần</option>
+                    <option value="discount" selected="@(Model.Sort == "discount" ? "selected" : null)">Giảm giá nhiều</option>
+                </select>
+            </label>
+        </form>
+    </div>
+
+    <p class="search-result-count">
+        @Model.TotalCount kết quả phù hợp với tìm kiếm của bạn.
+        @if (Model.TermMatchCount > Model.TotalCount)
+        {
+            <span>@(Model.TermMatchCount - Model.TotalCount) game đã bị ẩn bởi bộ lọc.</span>
+        }
+    </p>
+
+    <div class="search-layout">
+        <section class="search-results">
+            @if (Model.Results.Count == 0)
+            {
+                <div class="search-empty-state">
+                    <p class="search-empty-title">Không tìm thấy game nào phù hợp.</p>
+                    <p class="search-empty-hint">Thử từ khóa khác hoặc xóa bớt bộ lọc bên phải nhé.</p>
+                    <a href="/Search" class="btn-secondary px-4 py-2 text-xs">Xóa bộ lọc</a>
+                </div>
+            }
+            else
+            {
+                @foreach (var game in Model.Results)
+                {
+                    <article class="search-row" data-game-slug="@game.Id" data-price="@game.SalePrice">
+                        <a href="/Home/Detail/@game.Id" class="search-row-cover-link" aria-label="@game.Title">
+                            <img src="@game.CoverUrl" alt="@game.Title" class="search-row-cover" loading="lazy" />
+                        </a>
+
+                        <div class="search-row-body">
+                            <div class="search-row-main">
+                                <a href="/Home/Detail/@game.Id" class="search-row-title">@game.Title</a>
+
+                                <div class="search-row-meta">
+                                    <span class="search-row-date">@game.ReleaseDate</span>
+                                    <span class="search-row-platforms" aria-label="@game.Platform">
+                                        @if (game.Platform.Contains("PC", StringComparison.OrdinalIgnoreCase)
+                                             || game.Platform.Contains("Windows", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span title="Windows">@SteamIconHelper.Icon("windows", "h-3.5 w-3.5")</span>
+                                        }
+                                        @if (game.Platform.Contains("Mac", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span title="macOS">@SteamIconHelper.Icon("apple", "h-3.5 w-3.5")</span>
+                                        }
+                                        @if (game.Platform.Contains("Linux", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <span title="Linux">@SteamIconHelper.Icon("linux", "h-3.5 w-3.5")</span>
+                                        }
+                                    </span>
+                                </div>
+
+                                @if (game.Tags.Count > 0)
+                                {
+                                    <div class="search-row-tags">
+                                        @foreach (var tagName in game.Tags)
+                                        {
+                                            <span class="capsule-tag">@tagName</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="search-row-price">
+                                @if (game.IsFree)
+                                {
+                                    <span class="search-free-label">Miễn phí</span>
+                                }
+                                else if (game.DiscountPercent > 0)
+                                {
+                                    <span class="search-price-badge">-@game.DiscountPercent%</span>
+                                    <span class="search-price-old">@Money(game.OriginalPrice)</span>
+                                    <span class="search-price-new">@Money(game.SalePrice)</span>
+                                }
+                                else
+                                {
+                                    <span class="search-price-normal">@PriceLabel(game)</span>
+                                }
+                            </div>
+                        </div>
+                    </article>
+                }
+            }
+        </section>
+
+        <aside class="search-filters">
+            <form method="get" action="/Search" id="searchFilterForm">
+                <input type="hidden" name="term" value="@Model.Term" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Lọc theo giá</div>
+                    <div class="search-filter-body">
+                        <input type="range" name="maxPrice" min="0" max="@Model.PriceCap.ToString("0")" step="50000"
+                               value="@Model.MaxPrice.ToString("0")" class="search-price-range" data-price-range />
+                        <div class="search-price-output" data-price-label>
+                            @(Model.MaxPrice <= 0 ? "Miễn phí" : Model.IsAnyPrice ? "Mọi mức giá" : Money(Model.MaxPrice))
+                        </div>
+                    </div>
+                </div>
+
+                <div class="search-filter-box">
+                    <label class="search-check">
+                        <input type="checkbox" name="discounts" value="true" checked="@(Model.DiscountsOnly ? "checked" : null)" data-search-filter />
+                        <span>Ưu đãi &amp; sự kiện</span>
+                    </label>
+                    <label class="search-check">
+                        <input type="checkbox" name="hideFree" value="true" checked="@(Model.HideFree ? "checked" : null)" data-search-filter />
+                        <span>Ẩn game miễn phí</span>
+                    </label>
+                </div>
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Bộ lọc sở thích</div>
+                    <label class="search-check">
+                        <input type="checkbox" id="hideIgnoredItems" checked />
+                        <span>Ẩn game đã bỏ qua</span>
+                    </label>
+                    <label class="search-check">
+                        <input type="checkbox" name="hideOwned" value="true" checked="@(Model.HideOwned ? "checked" : null)" data-search-filter />
+                        <span>Ẩn game trong thư viện</span>
+                    </label>
+                    <label class="search-check">
+                        <input type="checkbox" name="hideWishlist" value="true" checked="@(Model.HideWishlist ? "checked" : null)" data-search-filter />
+                        <span>Ẩn game trong wishlist</span>
+                    </label>
+                </div>
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Lọc theo thẻ</div>
+                    <div class="search-tag-list">
+                        @foreach (var tagOption in Model.Tags)
+                        {
+                            <a href="@SearchUrl(tagOption.Selected ? null : tagOption.Name)"
+                               class="search-tag-row @(tagOption.Selected ? "is-selected" : "")">
+                                <span class="search-tag-box">@(tagOption.Selected ? "✓" : "")</span>
+                                <span class="search-tag-name">@tagOption.Name</span>
+                                <span class="search-tag-count">@tagOption.Count</span>
+                                <span class="search-tag-arrow">›</span>
+                            </a>
+                        }
+                    </div>
+                </div>
+
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Hiển thị loại đã chọn</div>
+                </div>
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Lọc theo số người chơi</div>
+                </div>
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Lọc theo tính năng</div>
+                </div>
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Hỗ trợ tay cầm</div>
+                </div>
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Tính năng trợ năng</div>
+                </div>
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Tương thích Steam Deck</div>
+                    <label class="search-check"><input type="checkbox" /> <span>Verified</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>Playable</span></label>
+                </div>
+
+                <div class="search-filter-box is-collapsed">
+                    <div class="search-filter-head">Hỗ trợ VR</div>
+                </div>
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Lọc theo hệ điều hành</div>
+                    <label class="search-check"><input type="checkbox" /> <span>Windows</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>macOS</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>SteamOS + Linux</span></label>
+                </div>
+
+                <div class="search-filter-box">
+                    <div class="search-filter-head">Ngôn ngữ</div>
+                    <label class="search-check"><input type="checkbox" checked /> <span>English</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>Tiếng Việt</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>Japanese</span></label>
+                    <label class="search-check"><input type="checkbox" /> <span>Simplified Chinese</span></label>
+                </div>
+            </form>
+        </aside>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById('searchFilterForm');
+            const range = document.querySelector('[data-price-range]');
+            const priceLabel = document.querySelector('[data-price-label]');
+
+            function formatPrice(value) {
+                if (value <= 0) return 'Miễn phí';
+                if (range && value >= Number(range.max)) return 'Mọi mức giá';
+                return Math.round(value).toLocaleString('vi-VN').replace(/,/g, '.') + 'đ';
+            }
+
+            function paintPrice() {
+                if (range && priceLabel) {
+                    priceLabel.textContent = formatPrice(Number(range.value));
+                }
+            }
+
+            range?.addEventListener('input', paintPrice);
+            range?.addEventListener('change', () => form?.requestSubmit());
+
+            document.querySelectorAll('[data-search-filter]').forEach(input => {
+                input.addEventListener('change', () => form?.requestSubmit());
+            });
+
+            // Ẩn game đã bỏ qua (lưu localStorage từ trang Detail) — thuần client-side.
+            const ignoredToggle = document.getElementById('hideIgnoredItems');
+            document.querySelectorAll('.search-row').forEach(row => {
+                const slug = row.dataset.gameSlug;
+                if (slug && localStorage.getItem('frosty:ignore:' + slug) === '1') {
+                    row.dataset.ignored = 'true';
+                }
+            });
+
+            function applyIgnored() {
+                const hide = ignoredToggle?.checked !== false;
+                document.querySelectorAll('.search-row[data-ignored="true"]').forEach(row => {
+                    row.classList.toggle('is-hidden-by-filter', hide);
+                });
+            }
+
+            ignoredToggle?.addEventListener('change', applyIgnored);
+            applyIgnored();
+            paintPrice();
+        })();
+    </script>
+}

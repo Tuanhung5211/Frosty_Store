@@ -1,0 +1,154 @@
+@using System.Globalization
+@model List<Main.Models.Entities.Game>
+
+@{
+    ViewData["Title"] = "Quản lý Game";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<div class="admin-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="admin-chart-title h6 mb-0">
+        <i class="bi bi-controller"></i> Danh sách game (@Model.Count)
+    </h2>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-success btn-sm" asp-area="Admin" asp-controller="Game" asp-action="Create">
+            <i class="bi bi-plus-circle"></i> Thêm Game mới
+        </a>
+        <a class="btn btn-steam-outline btn-sm" asp-area="" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-box-arrow-up-right"></i> Xem cửa hàng
+        </a>
+    </div>
+</div>
+
+<div class="admin-table-card">
+    <div class="table-responsive">
+        <table id="gamesTable" class="table admin-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Mã</th>
+                    <th>Ảnh</th>
+                    <th>Tên</th>
+                    <th class="text-end">Giá</th>
+                    <th>Thể loại</th>
+                    <th>Status</th>
+                    <th>Giảm giá</th>
+                    <th>Hiển thị</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var game in Model)
+                {
+                    var cover = string.IsNullOrWhiteSpace(game.CoverImagePath)
+                        ? "/images/games/placeholder.jpg"
+                        : game.CoverImagePath;
+
+                    <tr>
+                        <td>#@game.Id</td>
+                        <td>
+                            <img src="@cover" alt="@game.Title" class="admin-thumb" loading="lazy" />
+                        </td>
+                        <td>@game.Title</td>
+                        <td class="text-end">
+                            @if (game.SalePrice.HasValue)
+                            {
+                                <span class="game-price">@($"{game.SalePrice.Value.ToString("N0", vi)} ₫")</span>
+                                <span class="game-price-old">@($"{game.Price.ToString("N0", vi)} ₫")</span>
+                            }
+                            else
+                            {
+                                <span class="game-price">@($"{game.Price.ToString("N0", vi)} ₫")</span>
+                            }
+                        </td>
+                        <td>
+                            @(game.Genres.Count == 0
+                                ? "—"
+                                : string.Join(", ", game.Genres.Select(g => g.Name)))
+                        </td>
+                        <td>
+                            <span class="badge @(game.Status == "Approved" ? "bg-success" : "bg-secondary")">
+                                @game.Status
+                            </span>
+                        </td>
+                        <td>
+                            @if (game.IsOnSale)
+                            {
+                                <span class="badge bg-warning text-dark">
+                                    -@game.DiscountPercent% @(game.IsSaleActive ? "• đang chạy" : "• chờ giờ")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Không</span>
+                            }
+                        </td>
+                        <td>
+                            @if (game.IsDeleted)
+                            {
+                                <span class="badge bg-danger">Đang ẩn</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">Đang hiện</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <a class="btn btn-primary btn-sm"
+                                   asp-area="Admin" asp-controller="Game" asp-action="Edit" asp-route-id="@game.Id">
+                                    <i class="bi bi-pencil"></i> Sửa
+                                </a>
+
+                                <a class="btn btn-warning btn-sm"
+                                   asp-area="Admin" asp-controller="Game" asp-action="EditGameDiscount" asp-route-id="@game.Id">
+                                    <i class="bi bi-percent"></i> Giảm giá
+                                </a>
+
+                                <form asp-area="Admin" asp-controller="Game" asp-action="ToggleDelete"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('Đổi trạng thái hiển thị của game này?');">
+                                    <input type="hidden" name="id" value="@game.Id" />
+                                    <button type="submit" class="btn btn-sm @(game.IsDeleted ? "btn-success" : "btn-outline-danger")">
+                                        @if (game.IsDeleted)
+                                        {
+                                            <i class="bi bi-eye"></i> <span>Hiện</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-eye-slash"></i> <span>Ẩn</span>
+                                        }
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.min.css" />
+}
+
+@section Scripts {
+    <script src="~/lib/datatables/dataTables.min.js"></script>
+    <script>
+        new DataTable('#gamesTable', {
+            pageLength: 10,
+            order: [],
+            columnDefs: [
+                { orderable: false, targets: [1, 7] }
+            ],
+            language: {
+                search: 'Tìm:',
+                lengthMenu: 'Hiện _MENU_ dòng',
+                info: 'Hiển thị _START_–_END_ / _TOTAL_ game',
+                infoEmpty: 'Không có game nào',
+                zeroRecords: 'Không tìm thấy game phù hợp',
+                paginate: { previous: 'Trước', next: 'Sau' }
+            }
+        });
+    </script>
+}

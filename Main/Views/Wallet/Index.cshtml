@@ -1,0 +1,125 @@
+@using System.Globalization
+@model Main.Models.ViewModels.Wallet.WalletViewModel
+
+@{
+    ViewData["Title"] = "Ví của tôi";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<section class="store-hero mb-4">
+    <h1 class="store-title h3 mb-2">Ví của tôi</h1>
+    <p class="store-subtitle">Nạp tiền qua VietQR và theo dõi lịch sử giao dịch.</p>
+    <a asp-controller="Wallet" asp-action="TopUp" class="btn btn-steam mt-3">
+        <i class="bi bi-plus-circle"></i> Mở trang nạp tiền
+    </a>
+</section>
+
+<div class="wallet-balance-card mb-4">
+    <div class="wallet-balance-label">Số dư hiện tại</div>
+    <div class="wallet-balance-amount">@($"{Model.Balance.ToString("N0", vi)} ₫")</div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="wallet-panel">
+            <h2 class="wallet-panel-title h6 mb-3">
+                <i class="bi bi-plus-circle"></i> Nạp tiền vào ví
+            </h2>
+
+            <form asp-controller="Wallet" asp-action="CreateTopUp" method="post">
+                <label for="topUpAmount" class="form-label">Số tiền (₫)</label>
+                <input id="topUpAmount" type="number" name="amount" min="10000" step="10000"
+                       value="100000" required class="form-control" />
+
+                <div class="topup-quick-btns mt-3">
+                    <button type="button" class="btn btn-steam-outline btn-sm" data-amount="50000">50.000</button>
+                    <button type="button" class="btn btn-steam-outline btn-sm" data-amount="100000">100.000</button>
+                    <button type="button" class="btn btn-steam-outline btn-sm" data-amount="500000">500.000</button>
+                </div>
+
+                <button type="submit" class="btn btn-steam w-100 mt-3">
+                    <i class="bi bi-wallet2"></i> Nạp tiền
+                </button>
+            </form>
+
+            <p class="checkout-note mb-0 mt-3">
+                <i class="bi bi-info-circle"></i>
+                Đây là chế độ demo: trên trang QR bạn có thể bấm "Tôi đã chuyển khoản thành công"
+                để cộng tiền ngay. Thực tế, yêu cầu nạp tiền phải chờ Admin duyệt tại
+                trang "Duyệt nạp tiền".
+            </p>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="wallet-panel">
+            <h2 class="wallet-panel-title h6 mb-3">
+                <i class="bi bi-clock-history"></i> Lịch sử giao dịch
+            </h2>
+
+            @if (Model.History.Count == 0)
+            {
+                <p class="wallet-empty mb-0">Chưa có giao dịch nào.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table transaction-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Mã GD</th>
+                                <th class="text-end">Số tiền</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày tạo</th>
+                                <th class="text-end">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.History)
+                            {
+                                <tr>
+                                    <td><code>TOPUP-@item.Id</code></td>
+                                    <td class="text-end">@($"{item.Amount.ToString("N0", vi)} ₫")</td>
+                                    <td>
+                                        @if (item.Status == "Completed")
+                                        {
+                                            <span class="badge bg-success">Completed</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">@item.Status</span>
+                                        }
+                                    </td>
+                                    <td>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-end">
+                                        @if (item.Status == "Pending")
+                                        {
+                                            <a class="btn btn-primary btn-sm"
+                                               asp-controller="Wallet" asp-action="Payment" asp-route-id="@item.Id">
+                                                <i class="bi bi-qr-code"></i> Thanh toán
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">&mdash;</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.topup-quick-btns button[data-amount]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                document.getElementById('topUpAmount').value = button.getAttribute('data-amount');
+            });
+        });
+    </script>
+}

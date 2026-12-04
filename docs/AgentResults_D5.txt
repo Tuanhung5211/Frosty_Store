@@ -1,0 +1,67 @@
+[D5.1] Xuất báo cáo doanh thu ra Excel (ClosedXML)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 11 bước pass
+Package:
+- ClosedXML 0.105.1
+File tạo mới:
+- Main/Services/ExcelReportService.cs (IExcelReportService + ExcelReportService)
+- docs/UserPrompts_D5.txt, docs/AgentResults_D5.txt, docs/ConversationLog_D5.md
+File sửa:
+- Main/Program.cs: AddScoped<IExcelReportService, ExcelReportService>()
+- Main/Areas/Admin/Controllers/DashboardController.cs: inject service, action ExportExcel(type)
+- Main/Areas/Admin/Views/Dashboard/Index.cshtml: nút "Xuất báo cáo Excel" + JS đổi type
+Chi tiết kỹ thuật:
+- ExportRevenueAsync(type, fromDate, toDate): Orders.AsNoTracking().Include(User)
+  .Include(OrderItems).ThenInclude(Game), Where Status Completed && CreatedAt >= from && < to,
+  OrderByDescending(CreatedAt)
+- Workbook "Doanh thu": A1:F1 merge tiêu đề (bold 16, center); A2:F2 khoảng thời gian;
+  A3:F3 "Tổng doanh thu: {N0 vi-VN} VNĐ" (bold, đỏ); dòng 4 trống; dòng 5 header 6 cột
+  (bold, nền xám, center); dòng 6+ dữ liệu; dòng cuối merge A:D "TỔNG CỘNG" + E tổng tiền,
+  F số đơn; cột E format "#,##0"; Columns().AdjustToContents(); SaveAs(MemoryStream)->ToArray()
+- ExportExcel: day = 7 ngày gần nhất, month = 12 tháng gần nhất, year = 5 năm gần nhất
+  (giống GetRevenueData); fileName BaoCaoDoanhThu_{yyyyMMdd}.xlsx
+- View: nút mặc định type=day; JS cập nhật href khi bấm Ngày/Tháng/Năm
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. Dashboard admin có nút "Xuất báo cáo Excel", href /Admin/Dashboard/ExportExcel?type=day
+2. Seed 2 đơn Completed: ORD-EXCEL1 200k (player1/Cyber Racer), ORD-EXCEL2 100k (player2/Pixel Warrior)
+3. GET ExportExcel?type=month => 200, Content-Type xlsx, Content-Disposition BaoCaoDoanhThu_20261117.xlsx
+4. File 6.987 bytes, signature "PK" (xlsx = zip)
+5. Giải nén xl/sharedStrings.xml: có tiêu đề, "Tổng doanh thu: 300.000 VNĐ", 2 mã đơn,
+   "TỔNG CỘNG", header "Tổng tiền (VNĐ)", "Người chơi 1", "Người chơi 2"
+6. type=day => 200/6.985 bytes; type=year => 200/6.987 bytes
+7. anon GET ExportExcel => redirect /Auth/Login
+Ghi chú:
+- DB dọn sạch sau test: Orders/OrderItems/GameKeys = 0, ví 0/500k/200k
+- Dùng temp folder ngay trong workspace để tải file test rồi xóa (không ghi ra ngoài)
+- Tiền được format vi-VN ở dòng tổng; ô tiền từng dòng dùng number format #,##0
+
+[D5.2] Xuất báo cáo doanh thu ra PDF (QuestPDF)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 10 bước pass
+Package:
+- QuestPDF 2026.9.2 (Community license)
+File tạo mới:
+- Main/Services/PdfReportService.cs (IPdfReportService + PdfReportService)
+File sửa:
+- Main/Program.cs: QuestPDF.Settings.License = LicenseType.Community; AddScoped<IPdfReportService, PdfReportService>()
+- Main/Areas/Admin/Controllers/DashboardController.cs: inject IPdfReportService, ExportPdf(type);
+  refactor GetDateRange dùng chung cho Excel + PDF
+- Main/Areas/Admin/Views/Dashboard/Index.cshtml: nút "Xuất PDF" + JS đổi type theo khoảng biểu đồ
+Chi tiết kỹ thuật:
+- PdfReportService: query Orders Completed trong khoảng, Include User + OrderItems.Game,
+  Document.Create -> A4, margin 1.2cm, header (tiêu đề xanh đậm, khoảng thời gian, tổng doanh thu đỏ)
+- Table 6 cột: Mã đơn / Ngày tạo / Khách hàng / SL / Tổng tiền (VNĐ) / Trạng thái, nền xám ở header
+- Dòng TỔNG CỘNG gộp + tổng tiền màu đỏ; footer "Trang X / Y" với CurrentPageNumber/TotalPages
+- GeneratePdf(MemoryStream) -> ToArray()
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. Dashboard có cả 2 nút "Xuất Excel" (btn-success) + "Xuất PDF" (btn-danger), href ExportPdf?type=day
+2. Seed 2 đơn Completed (ORD-PDF01 200k, ORD-PDF02 100k)
+3. GET ExportPdf?type=month => 200, Content-Type application/pdf,
+   Content-Disposition BaoCaoDoanhThu_20261117.pdf
+4. File 30.484 bytes, signature "%PDF-", có /Type /Pages, /Font, /Contents
+5. type=day => 200/30.582 bytes; type=year => 200/30.133 bytes
+6. anon ExportPdf => redirect /Auth/Login
+Ghi chú:
+- Text trong PDF được QuestPDF đóng gói trong font stream nên không tìm thấy chuỗi thô khi giải nén;
+  kiểm tra bằng cấu trúc PDF + kích thước + HTTP 200
+- DB dọn sạch sau test: Orders/OrderItems/GameKeys = 0
+- File test tải về thư mục tạm trong workspace rồi xóa
+

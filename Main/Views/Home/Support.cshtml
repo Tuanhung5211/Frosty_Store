@@ -1,0 +1,137 @@
+@{
+    Layout = "_FrostyLayout";
+    ViewData["Title"] = "Support & Refund";
+    var email = ViewData["SupportEmail"] as string ?? "guest@frosty.local";
+}
+
+<main class="site-container relative z-10 pb-14">
+    <div class="mb-5">
+        <p class="section-kicker">@LanguageHelper.T("WeAreHere")</p>
+        <h1 class="font-display text-2xl font-black text-frost-white">@LanguageHelper.T("SupportTitle")</h1>
+        <p class="mt-1 text-[11px] text-steel-muted">@LanguageHelper.T("ChooseTopic")</p>
+    </div>
+
+    <!-- Thẻ trợ giúp nhanh -->
+    <div class="grid gap-3 sm:grid-cols-3">
+        @foreach (var card in new[] {
+            new { Icon = "refresh", Title = "Hoàn tiền / Refund", Text = "Yêu cầu hoàn tiền cho đơn hàng đã thanh toán.", Category = "Refund" },
+            new { Icon = "qr", Title = "Lỗi thanh toán VietQR", Text = "Không nhận được mã QR hoặc thanh toán chưa ghi nhận.", Category = "Payment" },
+            new { Icon = "user-x", Title = "Lỗi tài khoản", Text = "Không đăng nhập được, quên mật khẩu hoặc khóa tài khoản.", Category = "Account" }
+        })
+        {
+            <button type="button" class="frost-card card-lift bg-store-panel p-4 text-left" data-support-category="@card.Category">
+                @SteamIconHelper.Icon(card.Icon, "h-6 w-6 text-ice-blue")
+                <h2 class="mt-3 text-sm font-bold text-frost-white">@card.Title</h2>
+                <p class="mt-1 text-[11px] leading-relaxed text-steel-muted">@card.Text</p>
+                <span class="mt-3 inline-block text-[10px] font-bold text-ice-blue">@LanguageHelper.T("ChooseThis")</span>
+            </button>
+        }
+    </div>
+
+    <div class="mt-6 grid gap-5 lg:grid-cols-[65fr_35fr]">
+        <!-- Form gửi ticket -->
+        <section class="frost-card bg-store-panel p-5">
+            <h2 class="border-b border-slate-steel pb-2 text-sm font-bold uppercase text-frost-white">@LanguageHelper.T("SendRequest")</h2>
+
+            <form id="supportForm" class="mt-4 space-y-4" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="text-xs text-steel-muted">@LanguageHelper.T("EmailReply")</span>
+                        <input name="Email" type="email" value="@email" required
+                               class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white" />
+                    </label>
+                    <label class="block">
+                        <span class="text-xs text-steel-muted">@LanguageHelper.T("Topic")</span>
+                        <select name="Category" id="supportCategory"
+                                class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white">
+                            <option value="Refund">@LanguageHelper.T("SupportRefund")</option>
+                            <option value="Payment">@LanguageHelper.T("SupportPayment")</option>
+                            <option value="Account">@LanguageHelper.T("SupportAccount")</option>
+                            <option value="Other">@LanguageHelper.T("Other")</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="block">
+                    <span class="text-xs text-steel-muted">@LanguageHelper.T("Subject")</span>
+                    <input name="Subject" required placeholder="VD: Game chưa vào Thư viện sau khi thanh toán"
+                           class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white" />
+                </label>
+                <label class="block">
+                    <span class="text-xs text-steel-muted">@LanguageHelper.T("Message")</span>
+                    <textarea name="Message" rows="6" required placeholder="Mã đơn hàng FS..., thời gian thanh toán, nội dung lỗi..."
+                              class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white"></textarea>
+                </label>
+
+                <p id="supportError" class="hidden text-xs text-red-300"></p>
+                <p id="supportSuccess" class="hidden text-xs text-ice-blue"></p>
+
+                <button type="submit" class="btn-primary px-5 py-2 text-sm">@LanguageHelper.T("SendTicket")</button>
+            </form>
+        </section>
+
+        <aside class="frost-card h-fit bg-store-panel p-5">
+            <h2 class="text-sm font-bold uppercase text-frost-white">@LanguageHelper.T("ContactInfo")</h2>
+            <ul class="mt-3 space-y-2 text-[11px] text-c6d4df">
+                <li><span class="text-steel-muted">Email:</span> support@frosty.store</li>
+                <li><span class="text-steel-muted">@LanguageHelper.T("ResponseTime"):</span> @LanguageHelper.T("Response24h")</li>
+                <li><span class="text-steel-muted">@LanguageHelper.T("SupportHours"):</span> 08:00 – 22:00 (GMT+7)</li>
+            </ul>
+            <div class="mt-4 border-t border-slate-steel pt-4">
+                <p class="text-[10px] uppercase text-steel-muted">@LanguageHelper.T("Tip")</p>
+                <p class="mt-1 text-[11px] leading-relaxed text-steel-muted">@LanguageHelper.T("RefundTip")</p>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<script>
+    const categorySelect = document.getElementById('supportCategory');
+    document.querySelectorAll('[data-support-category]').forEach(card => {
+        card.addEventListener('click', () => {
+            categorySelect.value = card.dataset.supportCategory;
+            categorySelect.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    });
+
+    const form = document.getElementById('supportForm');
+    const errorBox = document.getElementById('supportError');
+    const successBox = document.getElementById('supportSuccess');
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        errorBox.classList.add('hidden');
+        successBox.classList.add('hidden');
+
+        const payload = Object.fromEntries(new FormData(form).entries());
+        if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(payload.Email)) {
+            errorBox.textContent = 'Email không đúng định dạng.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+
+        try {
+            const res = await fetch('/Home/SendSupportTicket', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': form.querySelector('input[name="__RequestVerificationToken"]')?.value || ''
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                errorBox.textContent = data.message || 'Không thể gửi ticket. Vui lòng thử lại.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+            successBox.textContent = `Đã gửi ticket #${data.ticketId}. ${data.message}`;
+            successBox.classList.remove('hidden');
+            window.frostyToast?.(`${window.frostyStrings?.ticketSent || 'Đã gửi ticket hỗ trợ.'} #${data.ticketId}`, 'success');
+            form.reset();
+        } catch (err) {
+            errorBox.textContent = 'Lỗi kết nối máy chủ: ' + err.message;
+            errorBox.classList.remove('hidden');
+        }
+    });
+</script>

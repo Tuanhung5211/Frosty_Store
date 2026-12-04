@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Main/Main.csproj" />
+  <Project Path="Pipe_Web.Tests/Pipe_Web.Tests.csproj" />
+</Solution>

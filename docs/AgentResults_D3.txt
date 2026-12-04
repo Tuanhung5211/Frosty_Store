@@ -1,0 +1,125 @@
+[D3.1] Tổng kết dự án - Bộ tài liệu báo cáo cuối cùng
+Trạng thái: HOÀN THÀNH
+File tạo mới:
+- docs/ERD.md (Mermaid erDiagram, 11 bảng)
+- docs/Architecture.md (Mermaid flowchart TD, 6 subgraph)
+- docs/Pipe_Web_DB.sql (do dotnet ef migrations script sinh, 6.662 bytes / 195 dòng)
+- docs/BAO_CAO_TONG_KET.md (8 mục theo yêu cầu)
+- docs/UserPrompts_D3.txt, docs/AgentResults_D3.txt, docs/ConversationLog_D3.md
+Chi tiết:
+- ERD: đọc trực tiếp 11 entity từ Main/Models/Entities + cấu hình Fluent API trong
+  ApplicationDbContext; thể hiện PK, FK, UK, CHECK, 1-1 User-Wallet, 1-N Role-User/Order...,
+  N-N Game-Genre qua GameGenres (PK composite); bảng quan hệ kèm OnDelete
+- Architecture: flowchart TD gồm UI (Razor), Controllers (9 public/player + 3 admin),
+  Services (CartService, EmailService, VietQrHelper, TopChartRepository Dapper, PasswordHasher),
+  Data (ApplicationDbContext, DbSeeder, 4 migrations), Database (LocalDB), External
+  (SMTP Gmail, app ngân hàng VietQR, CDN local). Có bảng giải thích 5 luồng chính.
+- Lệnh SQL chạy thành công: `dotnet ef migrations script -p Main -o docs/Pipe_Web_DB.sql`
+  (output chỉ là "Build started... Build succeeded.", không có lỗi). File bắt đầu bằng
+  `IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL`, có CREATE TABLE.
+- Báo cáo: 8 mục đúng cấu trúc yêu cầu; 14 chức năng chia Public 4 / Player 6 / Admin 4;
+  link tương đối tới Architecture.md, ERD.md, Pipe_Web_DB.sql; bảng 3 tài khoản test;
+  luồng demo gợi ý; hạn chế (chưa Publisher, chưa VNPay/MoMo, SMTP tắt, chưa CI/CD)
+Ghi chú:
+- Toàn bộ task D1 (12) + D2 (4) đã hoàn thành trước đó; D3.1 chỉ sinh tài liệu, không đổi code
+- Các file D1/D2 giữ nguyên; log D3 tách riêng
+- Validation trong báo cáo ghi rõ: Data Annotations + kiểm tra nghiệp vụ, "có thể nâng cấp lên FluentValidation"
+  (trung thực với code hiện tại, không claims dùng thư viện FluentValidation)
+
+[D3.1b] Bổ sung FluentValidation (Register + TopUp)
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings, test 7 bước pass
+Package:
+- FluentValidation 12.2.0
+- FluentValidation.DependencyInjectionExtensions 12.2.0
+File tạo mới:
+- Main/Validators/RegisterRequestValidator.cs
+- Main/Validators/TopUpValidator.cs
+File sửa:
+- Main/Program.cs: using FluentValidation + Main.Validators; AddValidatorsFromAssemblyContaining<RegisterRequestValidator>()
+- Main/Controllers/AuthController.cs: inject IValidator<RegisterViewModel>, ValidateAsync trong Register POST,
+  copy validation.Errors vào ModelState
+- Main/Controllers/WalletController.cs: inject IValidator<decimal>, ValidateAsync trong CreateTopUp,
+  thay 2 if min/max bằng lỗi từ validator; bỏ const MinTopUp/MaxTopUp
+- docs/BAO_CAO_TONG_KET.md: cập nhật dòng Validation (bảng công nghệ) + điểm nổi bật #6
+- docs/Architecture.md: layer Controller ghi rõ FluentValidation 12.2.0
+Chi tiết:
+- RegisterRequestValidator: Username NotEmpty/MinimumLength(3)/MaximumLength(50)/Matches("^[a-zA-Z0-9_]+$");
+  Email NotEmpty+EmailAddress(); Password NotEmpty/MinimumLength(6)/Must(chữ + số);
+  ConfirmPassword NotEmpty+Equal(Password); FullName NotEmpty+MaximumLength(100)
+- TopUpValidator: AbstractValidator<decimal>, RuleFor(x => x).InclusiveBetween(10000, 50000000)
+  .WithMessage("Số tiền nạp phải từ 10.000 đến 50.000.000 VNĐ.")
+- Regex dùng dạng anchored ^...$ để đúng ý "chỉ chữ, số, gạch dưới"
+  (pattern [a-zA-Z0-9_] không neo sẽ chỉ khớp ít nhất 1 ký tự, không loại 'abc!')
+- ModelState/DataAnnotations vẫn chạy song song; lỗi FluentValidation được thêm bằng AddModelError
+Kiểm thử end-to-end (Main.exe, port 5199):
+1. Đăng ký username 'abc!' -> "Tên đăng nhập chỉ được chứa chữ, số và gạch dưới."
+2. Đăng ký password 'abcdef' -> "Mật khẩu phải có ít nhất 1 chữ và 1 số."
+3. Đăng ký hợp lệ 'fvuser1' -> redirect '/' + user tồn tại trong DB
+4. Nạp 9999 -> "Số tiền nạp phải từ 10.000 đến 50.000.000 VNĐ."
+5. Nạp 50000001 -> cùng lỗi
+6. Nạp 10000 -> view QR TOPUP-...
+7. Nạp 50000000 -> view QR TOPUP-...
+Ghi chú:
+- Test script cần WebRequestSession cho /Auth/Register, nếu không antiforgery trả 400
+- DB đã dọn: user fvuser1 + wallet bị xóa, TopUpRequests Pending của player1 bị xóa,
+  ví vẫn 0 / 500.000 / 200.000
+- Báo cáo D3.1 đã được cập nhật để phản ánh FluentValidation (không còn ghi "có thể nâng cấp")
+
+[D3.2] Kịch bản quay Video Demo (5-7 phút)
+Trạng thái: HOÀN THÀNH
+File tạo mới:
+- docs/VIDEO_SCRIPT.md
+File sửa:
+- docs/UserPrompts_D3.txt, docs/AgentResults_D3.txt, docs/ConversationLog_D3.md
+Cấu trúc file VIDEO_SCRIPT.md:
+- Mở đầu: mục tiêu, thời lượng 7:00, nhân vật [Tên], 1080p/30fps
+- Phần 1 (0:00-0:45): slide giới thiệu + mở VS show Areas/Admin, Controllers, Entities, Migrations, Validators, docs
+- Phần 2 (0:45-2:00): Public — Store search "Cyber"/filter Nhập vai/sort giá tăng/phân trang giữ filter;
+  Top Charts (Dapper) sort+search; Detail hiển thị "Đăng nhập để đánh giá"
+- Phần 3 (2:00-4:00): Player — login player1/123456; thêm Cyber Racer vào giỏ; checkout;
+  VietQR EMVCo BIN 970436; "Tôi đã chuyển khoản"; Library copy key; nạp 500k; Order History
+- Phần 4 (4:00-5:00): Review 5 sao "Tuyệt vời!" -> 5.0/5; Profile đổi FullName; đổi mật khẩu
+  123456->654321 rồi login lại; nhắc đổi lại 123456 sau khi quay
+- Phần 5 (5:00-6:30): Admin — login admin; dashboard 3 KPI; Chart.js Ngày/Tháng/Năm;
+  Game ẩn Kingdom Builder; OrderAdmin Pending->Completed; player1 vào /Admin -> AccessDenied
+- Phần 6 (6:30-7:00): slide tổng kết 14 chức năng (4/6/4), góc độ kinh tế, kỹ thuật nổi bật
+- "Chuẩn bị trước khi quay": checklist đầy đủ theo yêu cầu + 2 bổ sung (đơn Pending player2,
+  restore password sau quay) + lệnh SQL reset DB nhanh
+- "Lời thoại mẫu (Voice-over liên tục)": 18 đoạn đọc theo mốc 0:00 -> 6:40
+Ghi chú:
+- Kịch bản bám sát nhãn thật của UI ("Tiến hành thanh toán", "Tôi đã chuyển khoản thành công",
+  "Xem Key", "Nạp tiền", "Tôi đã chuyển khoản..."), URL /TopCharts, /Admin, /Admin/Game, /Admin/OrderAdmin
+- Điều chỉnh nhỏ so với đề gốc: lịch sử sau khi mua 1 game là 1 đơn; kịch bản thêm hướng dẫn
+  mua Pixel Warrior nếu muốn đúng 2 đơn; và chuẩn bị 1 đơn Pending để demo đổi trạng thái Admin
+- Task này chỉ sinh tài liệu, không đổi code/build
+
+[D3.3] Đóng gói dự án - Chuẩn bị nộp bài cuối cùng
+Trạng thái: HOÀN THÀNH - build 0 errors 0 warnings
+File tạo mới:
+- README.md (thư mục gốc Pipe_Web/)
+- .gitignore (thư mục gốc)
+File sửa:
+- docs/UserPrompts_D3.txt, docs/AgentResults_D3.txt, docs/ConversationLog_D3.md
+Nội dung README.md:
+- Tên + mô tả 2 câu: Game Store mô phỏng Steam, luồng Player + Admin
+- Bảng 11 công nghệ (MVC 10, EF Core 10, LocalDB, Cookie Auth, FluentValidation,
+  QRCoder/EMVCo, MailKit, Dapper, Bootstrap 5, Chart.js, DataTables)
+- Yêu cầu: .NET 10 SDK, SQL Server LocalDB, Visual Studio 2022+
+- Lệnh chạy: git clone <repo> / cd Pipe_Web / dotnet ef database update -p Main /
+  dotnet run --project Main
+- Bảng 3 tài khoản test (admin/player1/player2, pass 123456)
+- Bảng 14 chức năng (Public 4 / Player 6 / Admin 4)
+- Cây thư mục + bảng link tới 6 tài liệu trong docs/
+- Lệnh build, kỳ vọng 0 warning / 0 error
+.gitignore: loại .vs, .vscode, .idea, bin, obj, Debug/Release, *.user, *.log, *.mdf/ldf, OS files
+Kiểm tra:
+- `dotnet build Main/Main.csproj` => Build succeeded, 0 Warning(s), 0 Error(s)
+- docs/ có đủ 14 file: AgentResults_D1..D3, UserPrompts_D1..D3, ConversationLog_D1..D3,
+  ERD.md, Architecture.md, BAO_CAO_TONG_KET.md, Pipe_Web_DB.sql, VIDEO_SCRIPT.md
+Ghi chú:
+- Prompt bị cắt ở khối lệnh chạy; đã triển khai phần nhìn thấy được và bổ sung các mục đóng gói
+  hợp lý (.gitignore, kiểm tra build, danh mục tài liệu)
+- Không còn dữ liệu test trong DB; ví 0 / 500.000 / 200.000
+
+
+
