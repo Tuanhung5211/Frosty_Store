@@ -30,9 +30,16 @@
     </section>
 
     <!-- Tabs -->
-    <div class="mt-5 flex gap-2 border-b border-slate-steel pb-2">
-        <button type="button" class="profile-tab btn-primary px-4 py-1.5 text-[11px]" data-profile-tab="orders">@LanguageHelper.T("Orders")</button>
-        <button type="button" class="profile-tab btn-secondary px-4 py-1.5 text-[11px]" data-profile-tab="stats">@LanguageHelper.T("WalletStats")</button>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-steel pb-2">
+        <div class="flex flex-wrap gap-2">
+            <button type="button" class="profile-tab btn-primary px-4 py-1.5 text-[11px]" data-profile-tab="orders">@LanguageHelper.T("Orders")</button>
+            <button type="button" class="profile-tab btn-secondary px-4 py-1.5 text-[11px]" data-profile-tab="stats">@LanguageHelper.T("WalletStats")</button>
+        </div>
+        <form asp-area="" asp-controller="Auth" asp-action="Logout" method="post">
+            <button type="submit" class="rounded-sm border border-red-400/50 bg-red-500/10 px-4 py-1.5 text-[11px] font-semibold text-red-300 transition-colors hover:bg-red-500/20 hover:text-white">
+                Đăng xuất
+            </button>
+        </form>
     </div>
 
     <section id="profileOrders" data-profile-panel="orders" class="mt-4">
