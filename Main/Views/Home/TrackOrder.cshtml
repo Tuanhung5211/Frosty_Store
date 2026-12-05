@@ -34,17 +34,11 @@
             @SteamIconHelper.Icon("receipt", "mr-1 inline h-4 w-4") @LanguageHelper.T("TrackOrder")
         </h2>
 
-        <form asp-controller="Home" asp-action="TrackOrder" method="post" class="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <form asp-controller="Home" asp-action="TrackOrder" method="post" class="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <label class="block">
                 <span class="text-xs text-steel-muted">@LanguageHelper.T("OrderCodeLabel")</span>
                 <input name="OrderCode" value="@Model.OrderCode" required placeholder="FS..."
                        autocomplete="off"
-                       class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white placeholder:text-steel-muted" />
-            </label>
-            <label class="block">
-                <span class="text-xs text-steel-muted">@LanguageHelper.T("OrderEmailLabel")</span>
-                <input name="CustomerEmail" type="email" value="@Model.CustomerEmail" required
-                       placeholder="name@example.com" autocomplete="email"
                        class="mt-1 w-full rounded-[10px] border border-slate-steel bg-slate-steel/40 px-3 py-2 text-sm text-frost-white placeholder:text-steel-muted" />
             </label>
             <button type="submit" class="btn-primary px-5 py-2 text-sm">@LanguageHelper.T("TrackButton")</button>

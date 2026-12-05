@@ -5,7 +5,6 @@ public class TrackOrderViewModel
 {
     // --- Form ---
     public string OrderCode { get; set; } = string.Empty;
-    public string CustomerEmail { get; set; } = string.Empty;
 
     // --- Trạng thái tra cứu ---
     public bool Searched { get; set; }

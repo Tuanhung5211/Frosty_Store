@@ -804,44 +804,21 @@ public partial class HomeController
     public async Task<IActionResult> TrackOrder(TrackOrderViewModel model)
     {
         var code = (model.OrderCode ?? string.Empty).Trim();
-        var email = (model.CustomerEmail ?? string.Empty).Trim();
-
         model.OrderCode = code;
-        model.CustomerEmail = email;
         model.Searched = true;
 
-        if (code.Length == 0 || email.Length == 0)
+        if (code.Length == 0)
         {
             model.Error = LanguageHelper.T("TrackRequired");
             return View(model);
         }
 
-        // Mã đơn và email đều so sánh không phân biệt hoa/thường để khách dễ nhập.
-        // Với user đã đăng nhập: đơn legacy có thể chưa có CustomerEmail, nên đối chiếu
-        // thêm với email tài khoản của chính user đó (theo UserId trên đơn).
-        var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        int? currentUserId = int.TryParse(idClaim, out var parsedUserId) ? parsedUserId : null;
-        string? accountEmail = null;
-        if (currentUserId.HasValue)
-        {
-            accountEmail = await _context.Users.AsNoTracking()
-                .Where(u => u.Id == currentUserId.Value)
-                .Select(u => u.Email)
-                .FirstOrDefaultAsync();
-        }
-
-        var normalizedEmail = email.ToLower();
+        // Mã đơn là thông tin duy nhất khách cần nhập để tra cứu.
         var order = await _context.Orders
             .AsNoTracking()
             .Include(o => o.OrderItems)
                 .ThenInclude(i => i.Game)
-            .FirstOrDefaultAsync(o =>
-                o.OrderCode.ToUpper() == code.ToUpper()
-                && (
-                    (o.CustomerEmail != null && o.CustomerEmail.ToLower() == normalizedEmail)
-                    || (currentUserId.HasValue && o.UserId == currentUserId.Value
-                        && accountEmail != null && accountEmail.ToLower() == normalizedEmail)
-                ));
+            .FirstOrDefaultAsync(o => o.OrderCode.ToUpper() == code.ToUpper());
 
         if (order is null)
         {
