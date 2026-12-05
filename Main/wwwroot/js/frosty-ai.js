@@ -551,9 +551,72 @@
         toggle.addEventListener('click', () => setOpen(!opened));
         closeButton?.addEventListener('click', () => setOpen(false));
 
+        const chips = document.getElementById('frostyAiChips');
         document.querySelectorAll('[data-ai-chip]').forEach(chip => {
             chip.addEventListener('click', () => submitPrompt(chip.getAttribute('data-ai-chip') || chip.textContent));
         });
+
+        if (chips) {
+            let activePointerId = null;
+            let pointerStartX = 0;
+            let scrollStartX = 0;
+            let dragging = false;
+            let suppressClick = false;
+
+            chips.addEventListener('pointerdown', event => {
+                if (event.pointerType !== 'mouse' || event.button !== 0) return;
+                activePointerId = event.pointerId;
+                pointerStartX = event.clientX;
+                scrollStartX = chips.scrollLeft;
+                dragging = false;
+            });
+
+            chips.addEventListener('pointermove', event => {
+                if (event.pointerId !== activePointerId) return;
+                const deltaX = event.clientX - pointerStartX;
+                if (!dragging && Math.abs(deltaX) > 5) {
+                    dragging = true;
+                    chips.classList.add('is-dragging');
+                    chips.setPointerCapture(event.pointerId);
+                }
+                if (dragging) {
+                    chips.scrollLeft = scrollStartX - deltaX;
+                    event.preventDefault();
+                }
+            });
+
+            const endChipDrag = event => {
+                if (event.pointerId !== activePointerId) return;
+                if (dragging) {
+                    suppressClick = true;
+                    setTimeout(() => { suppressClick = false; }, 0);
+                }
+                dragging = false;
+                chips.classList.remove('is-dragging');
+                activePointerId = null;
+            };
+
+            chips.addEventListener('pointerup', endChipDrag);
+            chips.addEventListener('pointercancel', endChipDrag);
+            chips.addEventListener('click', event => {
+                if (!suppressClick) return;
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                suppressClick = false;
+            }, true);
+
+            chips.addEventListener('wheel', event => {
+                if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+                chips.scrollLeft += event.deltaY;
+                event.preventDefault();
+            }, { passive: false });
+
+            chips.addEventListener('keydown', event => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                    chips.scrollBy({ left: event.key === 'ArrowRight' ? 160 : -160, behavior: 'smooth' });
+                }
+            });
+        }
 
         form.addEventListener('submit', event => {
             event.preventDefault();

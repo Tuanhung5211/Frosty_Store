@@ -1,0 +1,40 @@
+.frosty-ai-chips {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #52748b transparent;
+    cursor: grab;
+}
+
+.frosty-ai-chips::-webkit-scrollbar {
+    display: block;
+    height: 4px;
+}
+
+.frosty-ai-chips::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.frosty-ai-chips::-webkit-scrollbar-thumb {
+    background: #52748b;
+    border-radius: 999px;
+}
+
+.frosty-ai-chips.is-dragging {
+    cursor: grabbing;
+    scroll-behavior: auto;
+    user-select: none;
+}
+
+.frosty-ai-chips.is-dragging .frosty-ai-chip {
+    pointer-events: none;
+}
+
+.frosty-ai-chip:focus-visible {
+    outline: 2px solid #66c0f4;
+    outline-offset: 2px;
+}

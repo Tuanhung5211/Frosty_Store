@@ -106,6 +106,12 @@ QUY TẮC BẮT BUỘC:
             request.Prompt = (request.Prompt ?? string.Empty).Trim();
 
             var intent = DetectIntent(request);
+            if (intent == AiIntent.General
+                && LooksLikeBareGameTitleCandidate(request.Prompt)
+                && await IsBareGameTitleQueryAsync(request.Prompt, cancellationToken))
+            {
+                intent = AiIntent.GameSearch;
+            }
             return intent switch
             {
                 AiIntent.GameSearch => await HandleGameSearchAsync(request, cancellationToken),
@@ -451,8 +457,35 @@ QUY TẮC BẮT BUỘC:
         private static bool LooksLikeGameSearch(string prompt)
         {
             return Regex.IsMatch(prompt,
-                @"(?:\b(?:tìm(?:\s+kiếm)?|search)\b.*\bgame\b|\b(?:game|trò\s+chơi)\b.*\b(?:tên|name)\b|\b(?:tên|name)\s+game\b|\bcó\s+(?:game|trò\s+chơi)\s+nào\b)",
+                @"(?:\b(?:tìm(?:\s+kiếm)?|search|tra\s+cứu)\b.*\b(?:game|trò\s+chơi)\b|\b(?:tìm|search|tra\s+cứu)\s+(?:game\s+|trò\s+chơi\s+)?\S+|\b(?:game|trò\s+chơi)\b.*\b(?:tên|name)\b|\b(?:tên|name)\s+game\b|\bcó\s+(?:game|trò\s+chơi)(?:\s+nào)?\s+\S+.*\b(?:không|ko|k)\b|\bcó\s+(?:game|trò\s+chơi)\s+nào\b|\b(?:shop|store|cửa\s+hàng|frosty(?:\s+store)?)\b.*\b(?:có|bán)\b.*\b(?:không|ko|k)\b|\b(?:game|trò\s+chơi)\s+\S+.*\b(?:trên|trong|shop|store|cửa\s+hàng)\b.*\b(?:không|ko|k)\b|^\S.+\s+(?:có\s+)?(?:trên|trong|ở)\s+(?:shop|store|cửa\s+hàng)\s+(?:không|ko|k)[?.!]*$|^(?:tìm|tìm\s+kiếm|search|tra\s+cứu)\s+(?:game|trò\s+chơi)?\s*[?.!]*$)",
                 RegexOptions.IgnoreCase);
+        }
+
+        private static bool LooksLikeBareGameTitleCandidate(string? prompt)
+        {
+            var value = CleanSearchQuery(prompt ?? string.Empty);
+            if (value.Length < 2 || value.Length > 80 || value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 8)
+                return false;
+
+            return !Regex.IsMatch(value,
+                @"\b(?:tôi|mình|bạn|xin|chào|giúp|có|là|gì|nào|như|sao|tại\s+sao|bao\s+nhiêu|cách|làm|mua|thanh\s+toán|được|không|ko)\b",
+                RegexOptions.IgnoreCase);
+        }
+
+        private async Task<bool> IsBareGameTitleQueryAsync(string? prompt, CancellationToken cancellationToken)
+        {
+            var query = CleanSearchQuery(prompt ?? string.Empty);
+            if (query.Length < 2 || query.Length > 80 || query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 8)
+                return false;
+
+            var normalizedQuery = NormalizeSearchText(query);
+            var titles = await _context.Games
+                .AsNoTracking()
+                .Where(game => !game.IsDeleted && game.Status == "Approved")
+                .Select(game => game.Title)
+                .ToListAsync(cancellationToken);
+
+            return titles.Any(title => NormalizeSearchText(title) == normalizedQuery);
         }
 
         private async Task<AiResponse> HandleGameSearchAsync(AiRequest request, CancellationToken cancellationToken)
@@ -508,6 +541,13 @@ QUY TẮC BẮT BUỘC:
         private static string ExtractGameSearchQuery(string prompt)
         {
             var value = (prompt ?? string.Empty).Trim();
+            if (Regex.IsMatch(value,
+                    @"^(?:tìm|tìm\s+kiếm|search|tra\s+cứu)\s+(?:game|trò\s+chơi)?\s*[?.!]*$",
+                    RegexOptions.IgnoreCase))
+            {
+                return string.Empty;
+            }
+
             var titleMatch = Regex.Match(value,
                 @"\b(?:tên|name)\s+(?:game\s+)?(?:là\s+)?(.+?)\s*(?:không|ko|k|ạ|nhỉ)?[?.!]*$",
                 RegexOptions.IgnoreCase);
@@ -523,7 +563,16 @@ QUY TẮC BẮT BUỘC:
             var gameMatch = Regex.Match(value,
                 @"\b(?:game|trò\s+chơi)\s+(?:nào\s+)?(.+?)\s+(?:có\s+)?(?:không|ko|k)[?.!]*$",
                 RegexOptions.IgnoreCase);
-            return gameMatch.Success ? CleanSearchQuery(gameMatch.Groups[1].Value) : string.Empty;
+            if (gameMatch.Success)
+                return CleanSearchQuery(gameMatch.Groups[1].Value);
+
+            var availabilityMatch = Regex.Match(value,
+                @"^(?:(?:shop|store|cửa\s+hàng|frosty(?:\s+store)?)\s+)?(?:(?:có|đang)\s+)?(?:bán\s+)?(?:game\s+|trò\s+chơi\s+)?(.+?)\s+(?:(?:có\s+)?(?:trên|trong|ở)\s+(?:shop|store|cửa\s+hàng|frosty(?:\s+store)?)\s+)?(?:có\s+)?(?:không|ko|k|ạ|nhỉ)[?.!]*$",
+                RegexOptions.IgnoreCase);
+            if (availabilityMatch.Success)
+                return CleanSearchQuery(availabilityMatch.Groups[1].Value);
+
+            return CleanSearchQuery(value);
         }
 
         private static string CleanSearchQuery(string value)
