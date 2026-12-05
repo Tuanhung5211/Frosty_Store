@@ -108,6 +108,7 @@ QUY TẮC BẮT BUỘC:
             var intent = DetectIntent(request);
             return intent switch
             {
+                AiIntent.GameSearch => await HandleGameSearchAsync(request, cancellationToken),
                 AiIntent.Recommendation => await HandleRecommendationAsync(request, cancellationToken),
                 AiIntent.ReviewSummary => await HandleReviewSummaryAsync(request, cancellationToken),
                 AiIntent.SpecsCheck => await CheckSpecsAsync(request, cancellationToken),
@@ -402,6 +403,9 @@ QUY TẮC BẮT BUỘC:
             if (hasSpecInput)
                 return AiIntent.SpecsCheck;
 
+            if (LooksLikeGameSearch(prompt))
+                return AiIntent.GameSearch;
+
             if (gameId.HasValue
                 && Regex.IsMatch(lower, @"cấu hình|spec|chạy được|chạy nổi|chơi nổi|mượt|fps|cpu|gpu|ram|vga|card đồ họa|máy mình|máy tôi|đủ chạy|chiến được"))
             {
@@ -442,6 +446,104 @@ QUY TẮC BẮT BUỘC:
             }
 
             return AiIntent.General;
+        }
+
+        private static bool LooksLikeGameSearch(string prompt)
+        {
+            return Regex.IsMatch(prompt,
+                @"(?:\b(?:tìm(?:\s+kiếm)?|search)\b.*\bgame\b|\b(?:game|trò\s+chơi)\b.*\b(?:tên|name)\b|\b(?:tên|name)\s+game\b|\bcó\s+(?:game|trò\s+chơi)\s+nào\b)",
+                RegexOptions.IgnoreCase);
+        }
+
+        private async Task<AiResponse> HandleGameSearchAsync(AiRequest request, CancellationToken cancellationToken)
+        {
+            var prompt = GetContextualPrompt(request);
+            var query = ExtractGameSearchQuery(prompt);
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return new AiResponse
+                {
+                    Intent = AiIntent.GameSearch,
+                    TextResponse = "Bạn muốn tìm game tên gì? Hãy nhập tên game để mình tra trong cửa hàng nhé.",
+                    Source = "Local"
+                };
+            }
+
+            var normalizedQuery = NormalizeSearchText(query);
+            var queryTokens = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var games = await LoadCatalogAsync(cancellationToken);
+            var matches = games
+                .Select(game => new { Game = game, Title = NormalizeSearchText(game.Title) })
+                .Select(item => new
+                {
+                    item.Game,
+                    Score = item.Title == normalizedQuery ? 1000
+                        : item.Title.Contains(normalizedQuery, StringComparison.Ordinal) ? 800
+                        : queryTokens.Length > 0 && queryTokens.All(token => item.Title.Contains(token, StringComparison.Ordinal))
+                            ? 500 + queryTokens.Count(token => item.Title.StartsWith(token, StringComparison.Ordinal))
+                            : 0
+                })
+                .Where(item => item.Score > 0)
+                .OrderByDescending(item => item.Score)
+                .ThenBy(item => item.Game.Title)
+                .Take(MaxChatGames)
+                .Select(item => item.Game)
+                .ToList();
+
+            var responseText = matches.Count == 0
+                ? $"Mình chưa tìm thấy game có tên gần với \"{query}\" trong danh mục hiện tại. Bạn kiểm tra lại chính tả hoặc thử từ khóa khác nhé."
+                : matches.Count == 1
+                    ? $"Mình tìm thấy game \"{matches[0].Title}\" trong cửa hàng. Bạn có thể mở trang chi tiết để xem giá, tag, cấu hình và đánh giá."
+                    : $"Mình tìm thấy {matches.Count} game có tên phù hợp với \"{query}\". Bạn chọn đúng tựa game trong danh sách nhé.";
+
+            return new AiResponse
+            {
+                Intent = AiIntent.GameSearch,
+                TextResponse = responseText,
+                SuggestedGames = BuildCards(matches),
+                Source = "Local"
+            };
+        }
+
+        private static string ExtractGameSearchQuery(string prompt)
+        {
+            var value = (prompt ?? string.Empty).Trim();
+            var titleMatch = Regex.Match(value,
+                @"\b(?:tên|name)\s+(?:game\s+)?(?:là\s+)?(.+?)\s*(?:không|ko|k|ạ|nhỉ)?[?.!]*$",
+                RegexOptions.IgnoreCase);
+            if (titleMatch.Success)
+                return CleanSearchQuery(titleMatch.Groups[1].Value);
+
+            var findMatch = Regex.Match(value,
+                @"\b(?:tìm(?:\s+kiếm)?|search)\s+(?:giúp\s+mình\s+)?(?:game\s+|trò\s+chơi\s+)?(.+?)[?.!]*$",
+                RegexOptions.IgnoreCase);
+            if (findMatch.Success)
+                return CleanSearchQuery(findMatch.Groups[1].Value);
+
+            var gameMatch = Regex.Match(value,
+                @"\b(?:game|trò\s+chơi)\s+(?:nào\s+)?(.+?)\s+(?:có\s+)?(?:không|ko|k)[?.!]*$",
+                RegexOptions.IgnoreCase);
+            return gameMatch.Success ? CleanSearchQuery(gameMatch.Groups[1].Value) : string.Empty;
+        }
+
+        private static string CleanSearchQuery(string value)
+        {
+            return Regex.Replace(value, @"\s+", " ").Trim(' ', '"', '\'', '?', '.', '!', ',');
+        }
+
+        private static string NormalizeSearchText(string value)
+        {
+            var decomposed = (value ?? string.Empty).ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var builder = new StringBuilder(decomposed.Length);
+            foreach (var character in decomposed)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark)
+                    continue;
+
+                builder.Append(char.IsLetterOrDigit(character) ? character : ' ');
+            }
+
+            return Regex.Replace(builder.ToString().Replace('đ', 'd'), @"\s+", " ").Trim();
         }
 
         private static int? ResolveGameId(AiRequest request)

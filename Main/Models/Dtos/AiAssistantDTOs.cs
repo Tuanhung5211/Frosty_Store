@@ -7,6 +7,7 @@ namespace Main.Models.DTOs
     public enum AiIntent
     {
         Recommendation,
+        GameSearch,
         SpecsCheck,
         ReviewSummary,
         General
